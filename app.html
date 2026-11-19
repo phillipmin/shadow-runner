@@ -129,6 +129,16 @@
   .wstats{display:grid!important;grid-template-columns:1fr 1fr;gap:4cqmin 6cqmin!important;align-content:center}
   .wstats div{display:flex;flex-direction:column}.wstats b{font-size:10cqmin;font-variant-numeric:tabular-nums}.wstats span{font-size:4.6cqmin;color:#B9B3AA;font-weight:700}
   .wctl{gap:4cqmin!important}.wctl button{width:56cqmin!important;height:15cqmin;font-size:6.5cqmin;background:#fff;color:#0E0D10!important}.wctl button.stop{background:#F5532D;color:#fff!important}
+  .wring{z-index:2;pointer-events:none}.wpages{z-index:1}.wdots{z-index:3}
+  .wmap{position:relative;padding:0!important}
+  #wMap{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .wmtop{position:absolute;top:calc(50% - 35cqmin);left:50%;transform:translateX(-50%);background:rgba(14,13,16,.82);border-radius:99px;padding:1cqmin 4.5cqmin;
+    font-size:11cqmin;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+  .wmbot{position:absolute;top:calc(50% + 24cqmin);left:50%;transform:translateX(-50%);background:rgba(14,13,16,.82);border-radius:99px;padding:1cqmin 3.5cqmin;
+    font-size:5cqmin;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+  .wmn{position:absolute;top:50%;right:calc(50% - 39cqmin);transform:translateY(-50%);font-size:4.5cqmin;font-weight:900;background:rgba(14,13,16,.82);border-radius:99px;padding:1cqmin 2cqmin;pointer-events:none}
+  .wscreen.ahead .wmtop{color:#F5532D}.wscreen.closing .wmtop{animation:wpulse2 .7s ease-in-out infinite}
+  @keyframes wpulse2{50%{background:#fff;color:#0E0D10}}
   .wdots{position:absolute;bottom:7cqmin;left:0;right:0;display:flex;justify-content:center;gap:1.6cqmin;pointer-events:none}
   .wdots i{width:2.2cqmin;height:2.2cqmin;border-radius:50%;background:#45434C}.wdots i.on{background:#fff}
   .wscreen.ahead .wgap{color:#F5532D}.wscreen.behind .wgap{color:#fff}.wscreen.behind .wr-me{stroke:#8FA3B5}
@@ -147,7 +157,7 @@
 </style>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v4.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v5.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -265,12 +275,14 @@
         <circle class="wr-me" id="wArc" cx="100" cy="100" r="90" transform="rotate(-90 100 100)" stroke-dasharray="565.5" stroke-dashoffset="565.5"/>
         <circle class="wr-dot sh" id="wDotSh" r="7" cx="100" cy="10"/><circle class="wr-dot me" id="wDotMe" r="8" cx="100" cy="10"/></svg>
       <div class="wpages" id="wPages">
+        <div class="wpage wmap"><canvas id="wMap" aria-label="워치 지도"></canvas>
+          <div class="wmtop" id="wmGap">0m</div><div class="wmbot"><span id="wmState">출발!</span> · <span id="wmTime">00:00</span></div><div class="wmn" id="wmN">▲</div></div>
         <div class="wpage"><div class="wstate" id="wState">출발!</div><div class="wgap" id="wGap">0</div><div class="wunit" id="wUnit">METERS</div><div class="wtime" id="wTime">00:00</div></div>
         <div class="wpage wstats"><div><b id="wMe">0.00</b><span>나 · km</span></div><div><b id="wSh">-</b><span>Shadow · km</span></div>
           <div><b id="wPace">--'--"</b><span>현재 페이스</span></div><div><b id="wAvg">--'--"</b><span>평균 페이스</span></div></div>
         <div class="wpage wctl"><button id="wPause">일시정지</button><button class="stop" id="wStop">종료</button></div>
       </div>
-      <div class="wdots" id="wDots"><i class="on"></i><i></i><i></i></div>
+      <div class="wdots" id="wDots"><i class="on"></i><i></i><i></i><i></i></div>
     </section>
     <section class="wv" id="wDone" hidden></section>
     <div class="wflash" id="wFlash"></div>
@@ -439,7 +451,9 @@ function posAt(track,t){ // 과거 기록의 경과시간 t 위치 (선형 보�
 function angLerp(a,b,f){let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;return a+d*f}
 function w2s(x,y){const c=MV.cam,dx=x-c.x,dy=y-c.y,a=-c.rot,cs=Math.cos(a),sn=Math.sin(a);
   return[MV.cx+(dx*cs+dy*sn)*c.ppm,MV.cy+(dx*sn-dy*cs)*c.ppm]}
-function mapResize(){const cv=$('map'),r=cv.getBoundingClientRect();MV.dpr=Math.min(2,window.devicePixelRatio||1);
+const MAP_LIGHT={bg:'#EFE9DF',grid:'#E0D7C8',route:'rgba(46,45,51,.28)',edge:'#fff',behind:'#5B6B7A',shFill:'#FDDCCF',shLine:'#2E2D33',label:'#2E2D33',wait:'#7A7570'};
+const MAP_DARK={bg:'#16151A',grid:'#2A2830',route:'rgba(255,255,255,.28)',edge:'#0E0D10',behind:'#8FA3B5',shFill:'#FDDCCF',shLine:'#fff',label:'#3A3940',wait:'#B9B3AA'};
+function mapResize(){const cv=MV.cv||$('map'),r=cv.getBoundingClientRect();if(!r.width)return;MV.dpr=Math.min(2,window.devicePixelRatio||1);
   MV.W=r.width;MV.H=r.height;cv.width=Math.round(r.width*MV.dpr);cv.height=Math.round(r.height*MV.dpr)}
 function tileImg(z,x,y){const key=z+'/'+x+'/'+y;let im=MV.tiles.get(key);if(im)return im;
   if(MV.tileFail>=4&&!MV.tileOk)return null;
@@ -453,7 +467,7 @@ function drawTiles(ctx,lat){
   const x0=tx(nw.lon),x1=tx(se.lon),y0=ty(nw.lat),y1=ty(se.lat);
   if((x1-x0+1)*(y1-y0+1)>48)return false;
   const tlon=x=>x/n*360-180,tlat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
-  ctx.save();ctx.translate(MV.cx,MV.cy);ctx.rotate(-c.rot);ctx.scale(c.ppm,c.ppm);ctx.translate(-c.x,c.y);
+  ctx.save();if(MV.compact)ctx.filter='invert(1) hue-rotate(180deg) brightness(.75) contrast(.9)';ctx.translate(MV.cx,MV.cy);ctx.rotate(-c.rot);ctx.scale(c.ppm,c.ppm);ctx.translate(-c.x,c.y);
   let any=false;
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const im=tileImg(z,x,y);if(!im)continue;
     if(im.complete&&im.naturalWidth){const a=proj(tlat(y),tlon(x)),b=proj(tlat(y+1),tlon(x+1));ctx.drawImage(im,a.x,-a.y,b.x-a.x+.5,a.y-b.y+.5);any=true}}
@@ -461,23 +475,25 @@ function drawTiles(ctx,lat){
 }
 function drawGrid(ctx){
   const c=MV.cam,step=c.ppm>1.2?50:c.ppm>.5?100:250,R=Math.hypot(MV.W,MV.H)/2/c.ppm+step;
-  ctx.strokeStyle='#E0D7C8';ctx.lineWidth=1;ctx.beginPath();
+  ctx.strokeStyle=(MV.compact?MAP_DARK:MAP_LIGHT).grid;ctx.lineWidth=1;ctx.beginPath();
   for(let x=Math.floor((c.x-R)/step)*step;x<=c.x+R;x+=step){const a=w2s(x,c.y-R),b=w2s(x,c.y+R);ctx.moveTo(...a);ctx.lineTo(...b)}
   for(let y=Math.floor((c.y-R)/step)*step;y<=c.y+R;y+=step){const a=w2s(c.x-R,y),b=w2s(c.x+R,y);ctx.moveTo(...a);ctx.lineTo(...b)}
   ctx.stroke();
 }
 function strokePath(ctx,pts,color,w,dash){if(pts.length<2)return;ctx.beginPath();pts.forEach((p,i)=>{const q=proj(p.lat,p.lon),s=w2s(q.x,q.y);i?ctx.lineTo(...s):ctx.moveTo(...s)});
   ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([])}
-function pill(ctx,x,y,text,bg,fg){ctx.font='800 13px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';const w=ctx.measureText(text).width+16;
-  ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x-w/2,y-12,w,24,12);ctx.fill();ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+1)}
+function pill(ctx,x,y,text,bg,fg){const fs=MV.compact?11:13,hh=MV.compact?10:12;ctx.font=`800 ${fs}px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif`;const w=ctx.measureText(text).width+(MV.compact?12:16);
+  ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(x-w/2,y-hh,w,hh*2,hh);ctx.fill();ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+1)}
 function renderMap(){
   MV.raf=requestAnimationFrame(renderMap);
-  if(!S)return;const cv=$('map');if(!MV.W||cv.width!==Math.round(MV.W*MV.dpr))mapResize();
+  if(!S)return;const cv=MV.cv||$('map'),P=MV.compact?MAP_DARK:MAP_LIGHT;
+  if(MV.compact){const n=performance.now();if(n-(MV.lastF||0)<66)return;MV.lastF=n;const pg=$('wPages');if(pg.scrollLeft>pg.clientWidth/2)return} // 워치: 15fps, 지도 페이지일 때만
+  if(!MV.W||cv.width!==Math.round(MV.W*MV.dpr))mapResize();if(!MV.W)return;
   const ctx=cv.getContext('2d');ctx.setTransform(MV.dpr,0,0,MV.dpr,0,0);
-  ctx.fillStyle='#EFE9DF';ctx.fillRect(0,0,MV.W,MV.H);
+  ctx.fillStyle=P.bg;ctx.fillRect(0,0,MV.W,MV.H);
   const me=S.track.at(-1);
   if(!MV.origin){const o=S.shadow?.track?.[0]||me;if(o)MV.origin={lat:o.lat,lon:o.lon}}
-  if(!MV.origin||!me){ctx.fillStyle='#7A7570';ctx.font='700 14px sans-serif';ctx.textAlign='center';ctx.fillText('GPS 위치를 찾는 중…',MV.W/2,MV.H/2);return}
+  if(!MV.origin||!me){ctx.fillStyle=P.wait;ctx.font=`700 ${MV.compact?12:14}px sans-serif`;ctx.textAlign='center';ctx.fillText('GPS 위치를 찾는 중…',MV.W/2,MV.H/2);return}
   const t=S.elapsed,mp=proj(me.lat,me.lon);
   // 진행 방향: 약 8m 이전 지점 기준
   updateHeading();
@@ -485,36 +501,37 @@ function renderMap(){
   // 카메라: 나를 화면 아래쪽에, Shadow까지 보이도록 자동 줌
   const sep=sp?Math.hypot(sp.x-mp.x,sp.y-mp.y):0,span=Math.max(110,sep*2.6)/MV.zoomMul;
   const tgtPpm=Math.min(MV.W,MV.H)/span,tgtRot=MV.northUp?0:MV.heading,c=MV.cam;
-  c.ppm+=(tgtPpm-c.ppm)*.08;c.rot=angLerp(c.rot,tgtRot,.08);c.x+=(mp.x-c.x)*.25;c.y+=(mp.y-c.y)*.25;
-  MV.cx=MV.W/2;MV.cy=MV.northUp?MV.H/2:MV.H*.64;
+  const ez=MV.compact?.28:.08;c.ppm+=(tgtPpm-c.ppm)*ez;c.rot=angLerp(c.rot,tgtRot,ez);c.x+=(mp.x-c.x)*Math.min(1,ez*3);c.y+=(mp.y-c.y)*Math.min(1,ez*3);
+  MV.cx=MV.W/2;MV.cy=MV.northUp?MV.H/2:MV.H*(MV.compact?.6:.64);
   const tiles=drawTiles(ctx,me.lat);if(!tiles)drawGrid(ctx);
   // 과거의 나 전체 경로 → 내가 지나온 길 → 차이 구간
-  if(S.shadow?.track?.length)strokePath(ctx,S.shadow.track,'rgba(46,45,51,.28)',6,[2,10]);
+  if(S.shadow?.track?.length)strokePath(ctx,S.shadow.track,P.route,6,[2,10]);
   strokePath(ctx,S.track,'#F5532D',6);
   if(sh&&S.shadow.samples){
     const tMe=timeToDist(S.shadow.samples,Math.min(S.dist,S.shadow.dist));const t2=tMe??S.shadow.dur,lo=Math.min(t,t2),hi=Math.max(t,t2);
     const seg=[posAt(S.shadow.track,lo),...S.shadow.track.filter(p=>p.t>lo&&p.t<hi),posAt(S.shadow.track,hi)];
     const ahead=S.gap>=0;
-    strokePath(ctx,seg,'#fff',13);strokePath(ctx,seg,ahead?'#F5532D':'#5B6B7A',8);
+    strokePath(ctx,seg,P.edge,13);strokePath(ctx,seg,ahead?'#F5532D':P.behind,8);
     const mid=seg[Math.floor(seg.length/2)],mq=proj(mid.lat,mid.lon),ms=w2s(mq.x,mq.y);
     const ps=w2s(mp.x,mp.y),close=Math.hypot(ms[0]-ps[0],ms[1]-ps[1])<45;
-    if(Math.abs(S.gap)>=5)pill(ctx,close?ps[0]+52:ms[0]+34,close?ps[1]+4:ms[1],(ahead?'+':'−')+Math.abs(Math.round(S.gap))+'m',ahead?'#F5532D':'#5B6B7A','#fff');
+    if(Math.abs(S.gap)>=5&&!MV.compact)pill(ctx,close?ps[0]+52:ms[0]+34,close?ps[1]+4:ms[1],(ahead?'+':'−')+Math.abs(Math.round(S.gap))+'m',ahead?'#F5532D':'#5B6B7A','#fff');
   }
   // Shadow (과거의 나)
-  if(sp){const [x,y]=w2s(sp.x,sp.y);ctx.globalAlpha=.9;ctx.fillStyle='#FDDCCF';ctx.strokeStyle='#2E2D33';ctx.lineWidth=2.5;ctx.setLineDash([3,3]);
-    ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;pill(ctx,x,y-26,'SHADOW','#2E2D33','#fff')}
+  if(sp){const [x,y]=w2s(sp.x,sp.y),[mx0,my0]=w2s(mp.x,mp.y),near=MV.compact&&Math.hypot(x-mx0,y-my0)<30;ctx.globalAlpha=.9;ctx.fillStyle=P.shFill;ctx.strokeStyle=P.shLine;ctx.lineWidth=2.5;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;if(!near)pill(ctx,x,y-(MV.compact?22:26),'SHADOW',P.label,'#fff')}
   // 나: 내비게이션 화살표
   {const [x,y]=w2s(mp.x,mp.y),a=MV.heading-c.rot;ctx.fillStyle='rgba(245,83,45,.18)';ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#F5532D';ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(8,8);ctx.lineTo(0,4);ctx.lineTo(-8,8);ctx.closePath();ctx.fill();ctx.restore();
     if(!sp)pill(ctx,x,y+30,'ME','#F5532D','#fff')}
+  if(MV.compact){if(tiles){ctx.font='8px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillText('© OpenStreetMap',MV.W/2,MV.H*.86)}return}
   // 축척 막대 · 방위 · 출처
   const nice=[10,20,50,100,200,500,1000].find(v=>v*c.ppm>=60)||1000,bw=nice*c.ppm;
   ctx.fillStyle='rgba(30,29,34,.8)';ctx.fillRect(12,MV.H-18,bw,4);ctx.font='700 11px sans-serif';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(nice>=1000?nice/1000+' km':nice+' m',12,MV.H-22);
   {const nx=MV.W-28,ny=MV.H-30;ctx.save();ctx.translate(nx,ny);ctx.rotate(-c.rot);ctx.fillStyle='rgba(255,252,247,.94)';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#F5532D';ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(5,0);ctx.lineTo(-5,0);ctx.fill();ctx.fillStyle='#2E2D33';ctx.font='800 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('N',0,6);ctx.restore()}
   if(tiles){ctx.font='10px sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillStyle='rgba(30,29,34,.75)';ctx.fillText('© OpenStreetMap',MV.W-50,MV.H-4)}
-  if(S.shadow&&!S.shadow.track?.length){pill(ctx,MV.W/2,22,'이 Shadow 기록에는 위치 정보가 없어요','#2E2D33','#fff')}
+  if(S.shadow&&!S.shadow.track?.length){pill(ctx,MV.W/2,22,'이 Shadow 기록에는 위치 정보가 없어요',P.label,'#fff')}
 }
 $('orientBtn').onclick=()=>{MV.northUp=!MV.northUp;$('orientBtn').textContent=MV.northUp?'북쪽 위 N':'진행방향 ▲'};
 $('zoomIn').onclick=()=>MV.zoomMul=Math.min(6,MV.zoomMul*1.5);
@@ -686,7 +703,7 @@ function setView(v){
   if(v==='3d'&&!init3D())v='2d';settings.view=v;persistSet();
   const run=$('run');run.classList.toggle('view3d',v==='3d');$('map').hidden=v==='3d';$('map3d').hidden=v!=='3d';$('orientBtn').hidden=v==='3d';
   $('viewBtn').textContent=v==='3d'?'2D 지도':'3D 뷰';cancelAnimationFrame(MV.raf);if(!S)return;
-  if(v==='3d'){W3.last=0;W3.w=0;render3D()}else{mapResize();renderMap()}
+  if(v==='3d'){W3.last=0;W3.w=0;render3D()}else{MV.cv=$('map');MV.compact=false;MV.W=0;mapResize();renderMap()}
 }
 $('viewBtn').onclick=()=>setView(settings.view==='3d'?'2d':'3d');
 
@@ -716,7 +733,7 @@ async function startRun(){
   S.tick=setInterval(tick,250);
   W3.built=false;W3.meP=null;W3.shH=null;W3.burstT=0;if(W3.burst)W3.burst.visible=false;$('fx').innerHTML='';
   if(!watchActive())requestAnimationFrame(()=>setView(settings.view||'3d'));
-  else wShow('wRun');
+  else{wShow('wRun');MV.cv=$('wMap');MV.compact=true;MV.W=0;MV.lastF=0;cancelAnimationFrame(MV.raf);requestAnimationFrame(renderMap)}
   say(shadow?'과거의 나와 레이스를 시작합니다.':'러닝을 시작합니다.');
   tick();
 }
@@ -904,20 +921,21 @@ $('wPause').onclick=()=>{$('pauseBtn').click();$('wPause').textContent=S?.paused
 $('wStop').onclick=()=>{if(!S)return;if($('wStop').dataset.arm){delete $('wStop').dataset.arm;finishRun(false);return}
   $('wStop').dataset.arm=1;$('wStop').textContent='한 번 더 눌러 종료';setTimeout(()=>{if($('wStop').dataset.arm){delete $('wStop').dataset.arm;$('wStop').textContent='종료'}},3000)};
 let wWasClosing=false;
+$('wMap').onclick=()=>{MV.northUp=!MV.northUp;$('wmN').textContent=MV.northUp?'N':'▲'};
 function ringPos(f){const a=(-90+360*Math.max(0,Math.min(1,f)))*Math.PI/180;return[100+90*Math.cos(a),100+90*Math.sin(a)]}
 function updateWatch(){
   if(!S)return;const t=S.elapsed,sc=$('wscreen'),hasSh=!!S.shadow,gap=S.gap||0,md=Math.min(S.dist,S.target);
-  $('wTime').textContent=fmtTime(t);$('wMe').textContent=(S.dist/1000).toFixed(2);$('wPace').textContent=$('sPace').textContent;$('wAvg').textContent=$('sAvg').textContent;
+  $('wTime').textContent=$('wmTime').textContent=fmtTime(t);$('wmState').textContent=$('wState').textContent;$('wMe').textContent=(S.dist/1000).toFixed(2);$('wPace').textContent=$('sPace').textContent;$('wAvg').textContent=$('sAvg').textContent;
   $('wArc').setAttribute('stroke-dashoffset',565.5*(1-md/S.target));
   const [mx,my]=ringPos(md/S.target);$('wDotMe').setAttribute('cx',mx);$('wDotMe').setAttribute('cy',my);
   $('wDotSh').style.display=hasSh?'':'none';
   if(hasSh){const sd=Math.min(distAt(S.shadow.samples,t),S.target),[sx,sy]=ringPos(sd/S.target);$('wDotSh').setAttribute('cx',sx);$('wDotSh').setAttribute('cy',sy);
     $('wSh').textContent=(sd/1000).toFixed(2);const ag=Math.abs(Math.round(gap)),closing=gap<-3&&gap>-15;
-    $('wGap').textContent=(gap>=0?'+':'−')+ag;$('wUnit').textContent='METERS';
+    $('wGap').textContent=(gap>=0?'+':'−')+ag;$('wUnit').textContent='METERS';$('wmGap').textContent=(gap>=0?'+':'−')+ag+'m';
     $('wState').textContent=closing?'추월 직전!':ag<5?'나란히':gap>0?'앞서는 중':'쫓는 중';
     sc.classList.toggle('ahead',gap>=5);sc.classList.toggle('behind',gap<=-5);sc.classList.toggle('closing',closing);
     if(closing&&!wWasClosing){try{navigator.vibrate?.([40,60,40])}catch{}}wWasClosing=closing;
-  }else{$('wSh').textContent='-';$('wGap').textContent=(S.dist/1000).toFixed(2);$('wUnit').textContent='KM';$('wState').textContent=S.cond==='A'?'기록 측정 중':'첫 기록';
+  }else{$('wSh').textContent='-';$('wGap').textContent=(S.dist/1000).toFixed(2);$('wmGap').textContent=(S.dist/1000).toFixed(2)+'km';$('wUnit').textContent='KM';$('wState').textContent=S.cond==='A'?'기록 측정 중':'첫 기록';
     sc.classList.remove('ahead','behind','closing')}
 }
 function wDone(rec){
