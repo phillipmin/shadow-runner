@@ -102,13 +102,59 @@
   #modal .box{background:var(--paper);color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%}
   #modal p{margin:0 0 16px;font-size:16px;line-height:1.5;font-weight:600}
   button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  /* ===== 워치 화면 ===== */
+  .wlink{background:none;color:var(--ink);font-size:14px;font-weight:700;text-decoration:underline;padding:12px 0 0}
+  body.watchmode{max-width:none;padding:0;background:#000}
+  body.watchmode.wpreview{background:var(--ink);min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-block:24px}
+  body.watchmode>header,body.watchmode>nav,body.watchmode>section,body.watchmode #run{display:none!important}
+  #watchShell{display:flex;flex-direction:column;align-items:center;gap:18px}
+  .wframe{position:relative;width:100vw;height:100vh;overflow:hidden;background:#0E0D10;color:#fff}
+  body.wpreview .wframe{width:min(80vw,260px);height:min(80vw,260px);border:12px solid #2C2B31;border-radius:50%;box-shadow:0 0 0 2px #45434C,0 20px 50px rgba(0,0,0,.5)}
+  body.wpreview.wsquare .wframe{width:min(70vw,224px);height:min(85vw,272px);border-radius:56px}
+  .wscreen{position:absolute;inset:0;container-type:size;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none}
+  .wv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3cqmin;padding:14cqmin 12cqmin}
+  .wbrand{font-size:6.5cqmin;font-weight:900;letter-spacing:.12em}.wbrand b{color:#F5532D}
+  .wscreen button{width:auto;border-radius:99px;font-weight:800;padding:0;color:#fff}
+  .wcourse{background:transparent;font-size:7.5cqmin;line-height:1.35;padding:1.5cqmin 3cqmin!important;max-width:80cqmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wsub{font-size:5.6cqmin;color:#B9B3AA;line-height:1.3}
+  .wgo{background:#F5532D;width:30cqmin!important;height:30cqmin;font-size:8.5cqmin;box-shadow:0 0 0 2cqmin rgba(245,83,45,.25)}
+  .wrow{display:flex;gap:2cqmin}
+  .wchip{background:#2C2B31;font-size:5cqmin;padding:2cqmin 4cqmin!important}
+  .wring{position:absolute;inset:3cqmin;width:calc(100% - 6cqmin);height:calc(100% - 6cqmin);overflow:visible}
+  .wr-bg{fill:none;stroke:#2C2B31;stroke-width:9}
+  .wr-me{fill:none;stroke:#F5532D;stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .4s}
+  .wr-dot.me{fill:#fff;stroke:#0E0D10;stroke-width:3}.wr-dot.sh{fill:#FDDCCF;stroke:#0E0D10;stroke-width:3}
+  .wpages{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .wpages::-webkit-scrollbar{display:none}
+  .wpage{flex:0 0 100%;height:100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16cqmin;gap:1cqmin}
+  .wstate{font-size:6.5cqmin;font-weight:800;color:#FDDCCF}
+  .wgap{font-size:30cqmin;font-weight:900;line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .wunit{font-size:5cqmin;font-weight:800;letter-spacing:.25em;color:#B9B3AA}
+  .wtime{font-size:7cqmin;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2cqmin}
+  .wstats{display:grid!important;grid-template-columns:1fr 1fr;gap:4cqmin 6cqmin!important;align-content:center}
+  .wstats div{display:flex;flex-direction:column}.wstats b{font-size:10cqmin;font-variant-numeric:tabular-nums}.wstats span{font-size:4.6cqmin;color:#B9B3AA;font-weight:700}
+  .wctl{gap:4cqmin!important}.wctl button{width:56cqmin!important;height:15cqmin;font-size:6.5cqmin;background:#fff;color:#0E0D10!important}.wctl button.stop{background:#F5532D;color:#fff!important}
+  .wdots{position:absolute;bottom:7cqmin;left:0;right:0;display:flex;justify-content:center;gap:1.6cqmin;pointer-events:none}
+  .wdots i{width:2.2cqmin;height:2.2cqmin;border-radius:50%;background:#45434C}.wdots i.on{background:#fff}
+  .wscreen.ahead .wgap{color:#F5532D}.wscreen.behind .wgap{color:#fff}.wscreen.behind .wr-me{stroke:#8FA3B5}
+  .wscreen.closing .wr-bg{animation:wpulse .7s ease-in-out infinite}.wscreen.closing .wstate{color:#fff}
+  @keyframes wpulse{50%{stroke:#fff}}
+  .wflash{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17cqmin;font-weight:900;pointer-events:none;opacity:0;background:#F5532D;color:#fff}
+  .wflash.go{animation:wflash 1.3s ease-out}.wflash.down{background:#5B6B7A}
+  @keyframes wflash{0%{opacity:0;transform:scale(1.2)}12%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+  .wq{display:flex;gap:1.5cqmin}.wq button{width:11cqmin!important;height:11cqmin;background:#2C2B31;font-size:5.5cqmin}
+  .wres{font-size:18cqmin;font-weight:900;line-height:1;letter-spacing:-.03em;color:#F5532D}
+  .wok{background:#F5532D;font-size:6cqmin;padding:2.5cqmin 7cqmin!important}
+  .wexit{width:auto;background:transparent;color:#F5F1EA;border:2px solid #45434C;font-size:14px;padding:10px 16px}
+  body:not(.wpreview) .wexit{display:none}
+  @media (prefers-reduced-motion:reduce){.wscreen.closing .wr-bg,.wflash.go{animation:none}}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v3.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v4.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -149,6 +195,7 @@
 
   <div style="height:16px"></div>
   <button class="primary" id="startBtn">출발</button>
+  <div style="text-align:center"><button class="wlink" id="watchPreviewBtn">⌚ 스마트워치 화면 미리보기</button></div>
   <p class="small" id="simNote" style="text-align:center"></p>
 </section>
 
@@ -162,7 +209,11 @@
 <section id="tab-settings" class="hidden">
   <h2>연구 설정</h2>
   <div class="card">
-    <label for="pid" style="margin-top:0">참가자 ID</label>
+    <label for="screenMode" style="margin-top:0">화면 모드</label>
+    <select id="screenMode"><option value="auto">자동 (작은 화면이면 워치 화면)</option><option value="phone">휴대폰</option><option value="watch">스마트워치</option></select>
+    <label for="wshape">워치 미리보기 모양</label>
+    <select id="wshape"><option value="round">원형 (Galaxy Watch · Pixel Watch)</option><option value="square">사각형 (Apple Watch형)</option></select>
+    <label for="pid">참가자 ID</label>
     <input id="pid" placeholder="예: P01">
     <label for="cueEvery">음성 안내 간격</label>
     <select id="cueEvery">
@@ -205,6 +256,34 @@
 
 <div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="box"><p id="modalMsg"></p>
   <div class="row"><button class="ghost" id="modalNo">취소</button><button class="primary" id="modalYes">확인</button></div></div></div>
+
+<!-- WATCH -->
+<div id="watchShell" hidden>
+  <div class="wframe"><div class="wscreen" id="wscreen">
+    <section class="wv" id="wHome">
+      <div class="wbrand">SHADOW <b>RUNNER</b></div>
+      <button class="wcourse" id="wCourse">코스</button>
+      <div class="wsub" id="wInfo"></div>
+      <button class="wgo" id="wGo">출발</button>
+      <div class="wrow"><button class="wchip" id="wCond">B Shadow</button><button class="wchip" id="wDemo">데모</button></div>
+    </section>
+    <section class="wv" id="wRun" hidden style="padding:0">
+      <svg class="wring" viewBox="0 0 200 200" aria-hidden="true"><circle class="wr-bg" cx="100" cy="100" r="90"/>
+        <circle class="wr-me" id="wArc" cx="100" cy="100" r="90" transform="rotate(-90 100 100)" stroke-dasharray="565.5" stroke-dashoffset="565.5"/>
+        <circle class="wr-dot sh" id="wDotSh" r="7" cx="100" cy="10"/><circle class="wr-dot me" id="wDotMe" r="8" cx="100" cy="10"/></svg>
+      <div class="wpages" id="wPages">
+        <div class="wpage"><div class="wstate" id="wState">출발!</div><div class="wgap" id="wGap">0</div><div class="wunit" id="wUnit">METERS</div><div class="wtime" id="wTime">00:00</div></div>
+        <div class="wpage wstats"><div><b id="wMe">0.00</b><span>나 · km</span></div><div><b id="wSh">-</b><span>Shadow · km</span></div>
+          <div><b id="wPace">--'--"</b><span>현재 페이스</span></div><div><b id="wAvg">--'--"</b><span>평균 페이스</span></div></div>
+        <div class="wpage wctl"><button id="wPause">일시정지</button><button class="stop" id="wStop">종료</button></div>
+      </div>
+      <div class="wdots" id="wDots"><i class="on"></i><i></i><i></i></div>
+    </section>
+    <section class="wv" id="wDone" hidden></section>
+    <div class="wflash" id="wFlash"></div>
+  </div></div>
+  <button class="wexit" id="wExit">휴대폰 화면으로 돌아가기</button>
+</div>
 
 <!-- RUN SCREEN -->
 <div id="run" class="hidden">
@@ -312,11 +391,13 @@ $('course').addEventListener('input',renderShadowOptions);
 
 /* ============ settings ============ */
 function bindSettings(){
+  $('screenMode').value=settings.screen||'auto';$('wshape').value=settings.wshape||'round';
   $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;
   $('simOn').checked=settings.simOn;$('simPace').value=settings.simPace;$('simSpeedup').value=settings.simSpeedup;
   const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;
-    settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;persistSet();renderHome()};
-  ['pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
+    settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;
+    settings.screen=$('screenMode').value;settings.wshape=$('wshape').value;persistSet();renderHome();applyScreenMode()};
+  ['screenMode','wshape','pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
 }
 
 /* ============ voice ============ */
@@ -556,7 +637,8 @@ function fxOvertake(ahead){
   clearTimeout(fx._t);fx._t=setTimeout(()=>fx.innerHTML='',1600);
   const run=$('run');run.classList.add('flash');setTimeout(()=>run.classList.remove('flash'),130);
   try{navigator.vibrate?.(ahead?[60,40,160]:[220])}catch{}
-  if(W3.renderer&&settings.view==='3d'&&W3.meP)fireBurst(ahead)}
+  if(W3.renderer&&settings.view==='3d'&&W3.meP)fireBurst(ahead);
+  if(watchActive()){const f=$('wFlash');f.textContent=ahead?'추월!':'역전당함';f.classList.toggle('down',!ahead);f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}}
 function render3D(){
   MV.raf=requestAnimationFrame(render3D);
   if(!S)return;const now=performance.now(),dt=Math.min(.1,(now-(W3.last||now))/1000);W3.last=now;
@@ -640,7 +722,8 @@ async function startRun(){
   S.lastWall=Date.now();
   S.tick=setInterval(tick,250);
   W3.built=false;W3.meP=null;W3.shH=null;W3.burstT=0;if(W3.burst)W3.burst.visible=false;$('fx').innerHTML='';
-  requestAnimationFrame(()=>setView(settings.view||'3d'));
+  if(!watchActive())requestAnimationFrame(()=>setView(settings.view||'3d'));
+  else wShow('wRun');
   say(shadow?'과거의 나와 레이스를 시작합니다.':'러닝을 시작합니다.');
   tick();
 }
@@ -688,6 +771,7 @@ function tick(){
     if(settings.cueEvery&&S.cond==='B'&&t-S.lastCueAt>=settings.cueEvery){S.lastCueAt=t;say(`${(S.dist/1000).toFixed(1)}킬로미터, ${Math.floor(t/60)}분 경과`)}
   }
   if(S.shadow)$('gapUnit').textContent='METERS';
+  if(watchActive())updateWatch();
   if(S.dist>=S.target)finishRun(true);
 }
 $('pauseBtn').onclick=()=>{if(!S)return;S.paused=!S.paused;S.lastPos=null;$('pauseBtn').textContent=S.paused?'재개':'일시정지';say(S.paused?'일시정지':'다시 달려요')};
@@ -709,6 +793,7 @@ async function finishRun(reached){
   runs.push(rec);persistRuns();
   if(hadShadow)say(rec.finalGap>=0?`완주! 과거의 나보다 ${Math.abs(rec.finalGap)}미터 앞섰어요.`:`완주! 다음엔 과거의 나를 추월해봐요.`);
   else say('러닝 완료!');
+  if(watchActive()){wDone(rec);return}
   openSummary(rec);
 }
 function timeToDist(samples,d){ // 과거 기록이 거리 d에 도달한 시각
@@ -726,7 +811,7 @@ const QUESTIONS=[
 ];
 let curRec=null,answers={};
 function openSummary(rec){
-  curRec=rec;answers={};
+  curRec=rec;answers={...(rec.survey||{})};delete answers.partial;delete answers.at;delete answers.via;
   const pace=fmtPace(rec.dur/(rec.dist/1000));
   let head;
   if(rec.finalGap!=null){const w=rec.finalGap>=0;
@@ -744,6 +829,7 @@ function openSummary(rec){
   $('survey').innerHTML=h;
   $('survey').querySelectorAll('.likert').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
     answers[g.dataset.k]=+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}));
+  $('survey').querySelectorAll('.likert').forEach(g=>{const v=answers[g.dataset.k];if(v!=null)g.querySelector(`[data-v="${v}"]`)?.classList.add('on')});
   showTab('summary');window.scrollTo(0,0);
 }
 $('saveSurvey').onclick=async()=>{
@@ -758,9 +844,9 @@ $('skipSurvey').onclick=()=>showTab('history');
 function renderHistory(){
   const list=runs.slice().sort((a,b)=>b.start-a.start);
   $('historyList').innerHTML=list.length?list.map(r=>`<div class="card"><div class="list-item"><div>
-      <div style="font-weight:800">${esc(r.course)} <span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>${r.sim?'<span class="tag a">SIM</span>':''}${r.survey?'':'<span class="tag a">설문 미응답</span>'}</div>
+      <div style="font-weight:800">${esc(r.course)} <span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>${r.sim?'<span class="tag a">SIM</span>':''}${r.survey&&!r.survey.partial?'':`<span class="tag a">${r.survey?'워치 설문만 응답':'설문 미응답'}</span>`}</div>
       <div class="meta">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} · ${fmtPace(r.dur/(r.dist/1000||1))}${r.finalGap!=null?` · vs Shadow ${r.finalGap>=0?'+':''}${r.finalGap}m`:''}</div></div>
-      <div>${r.survey?'':`<button class="x" data-survey="${r.id}">설문</button>`}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
+      <div>${r.survey&&!r.survey.partial?'':`<button class="x" data-survey="${r.id}">설문</button>`}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
     :'<p class="sub">아직 기록이 없습니다. 첫 러닝을 시작해보세요!</p>';
   $('historyList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await ask('이 기록을 삭제할까요? 되돌릴 수 없습니다.',{yes:'삭제',no:'취소'})){runs=runs.filter(r=>r.id!==b.dataset.del);persistRuns();renderHistory()}});
   $('historyList').querySelectorAll('[data-survey]').forEach(b=>b.onclick=()=>openSummary(runs.find(r=>r.id===b.dataset.survey)));
@@ -785,7 +871,7 @@ $('importJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   e.target.value=''};
 
 $('startBtn').onclick=startRun;
-$('demoBtn').onclick=()=>{
+function createDemo(){
   const samples=[],track=[];let d=0;
   for(let t=0;t<=372;t+=2){samples.push({t,d:Math.round(d*10)/10});const p=simPoint(d);track.push({t,lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),acc:5});
     d+=2*(1000/360)*(1+0.1*Math.sin(t/25))}
@@ -794,9 +880,71 @@ $('demoBtn').onclick=()=>{
     dist:Math.round(last.d),dur:last.t,shadowId:null,finalGap:null,timeDiff:null,minGap:null,maxGap:null,leadChanges:0,samples,track,survey:{}});
   persistRuns();Object.assign(settings,{cond:'B',simOn:true,simPace:5.6,simSpeedup:10,target:1,lastCourse:'데모 코스'});persistSet();bindSettings();
   $('course').value='데모 코스';renderHome();
+}
+$('demoBtn').onclick=()=>{createDemo();
   notice('어제의 나(6분/km, 1km) 기록을 만들었어요. 오늘의 나는 가상 위치로 5분 36초/km 페이스(10배속)로 같은 코스를 달립니다. 출발을 눌러보세요!');
 };
-bindSettings();renderHome();
+/* ============ 스마트워치 화면 ============ */
+const isWatchDevice=()=>Math.min(window.screen?.width||9999,window.innerWidth)<=320;
+function watchActive(){const m=settings.screen||'auto';return location.hash==='#watch'||m==='watch'||(m==='auto'&&isWatchDevice())}
+function applyScreenMode(){
+  const on=watchActive(),b=document.body;b.classList.toggle('watchmode',on);b.classList.toggle('wpreview',on&&!isWatchDevice());
+  b.classList.toggle('wsquare',settings.wshape==='square');$('watchShell').hidden=!on;
+  if(on&&!S)wShow('wHome');
+}
+function wShow(id){['wHome','wRun','wDone'].forEach(v=>$(v).hidden=v!==id);if(id==='wHome')wHome();if(id==='wRun'){$('wPages').scrollLeft=0;$('wStop').textContent='종료';$('wPause').textContent='일시정지';updateWatch()}}
+function wCourses(){const c=[...new Set(runs.slice().sort((a,b)=>b.start-a.start).map(r=>r.course).filter(Boolean))];if(settings.lastCourse&&!c.includes(settings.lastCourse))c.unshift(settings.lastCourse);return c.length?c:['내 코스']}
+function wHome(){
+  const cs=wCourses(),course=cs.includes(settings.lastCourse)?settings.lastCourse:cs[0];settings.lastCourse=course;
+  $('wCourse').textContent=course+(cs.length>1?' ▾':'');
+  const sh=runs.filter(r=>r.course===course&&r.samples?.length>1).sort((a,b)=>b.start-a.start)[0];
+  $('wCond').textContent=settings.cond==='B'?'B Shadow':'A 일반';
+  $('wInfo').innerHTML=settings.cond==='A'?'비교 없이 기록만 측정':sh?`어제의 나 · ${(sh.dist/1000).toFixed(2)}km<br>${fmtTime(sh.dur)} · ${fmtPace(sh.dur/(sh.dist/1000))}`:'첫 기록이 Shadow가 돼요';
+  $('wDemo').hidden=runs.some(r=>r.course==='데모 코스');
+}
+$('wCourse').onclick=()=>{const cs=wCourses(),i=cs.indexOf(settings.lastCourse);settings.lastCourse=cs[(i+1)%cs.length];persistSet();wHome()};
+$('wCond').onclick=()=>{settings.cond=settings.cond==='B'?'A':'B';persistSet();wHome()};
+$('wDemo').onclick=()=>{createDemo();wHome()};
+$('wGo').onclick=()=>{$('course').value=settings.lastCourse||'내 코스';renderShadowOptions();$('target').value=settings.target;startRun()};
+$('wPages').addEventListener('scroll',()=>{const pg=$('wPages'),i=Math.round(pg.scrollLeft/pg.clientWidth);[...$('wDots').children].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
+$('wPause').onclick=()=>{$('pauseBtn').click();$('wPause').textContent=S?.paused?'재개':'일시정지'};
+$('wStop').onclick=()=>{if(!S)return;if($('wStop').dataset.arm){delete $('wStop').dataset.arm;finishRun(false);return}
+  $('wStop').dataset.arm=1;$('wStop').textContent='한 번 더 눌러 종료';setTimeout(()=>{if($('wStop').dataset.arm){delete $('wStop').dataset.arm;$('wStop').textContent='종료'}},3000)};
+let wWasClosing=false;
+function ringPos(f){const a=(-90+360*Math.max(0,Math.min(1,f)))*Math.PI/180;return[100+90*Math.cos(a),100+90*Math.sin(a)]}
+function updateWatch(){
+  if(!S)return;const t=S.elapsed,sc=$('wscreen'),hasSh=!!S.shadow,gap=S.gap||0,md=Math.min(S.dist,S.target);
+  $('wTime').textContent=fmtTime(t);$('wMe').textContent=(S.dist/1000).toFixed(2);$('wPace').textContent=$('sPace').textContent;$('wAvg').textContent=$('sAvg').textContent;
+  $('wArc').setAttribute('stroke-dashoffset',565.5*(1-md/S.target));
+  const [mx,my]=ringPos(md/S.target);$('wDotMe').setAttribute('cx',mx);$('wDotMe').setAttribute('cy',my);
+  $('wDotSh').style.display=hasSh?'':'none';
+  if(hasSh){const sd=Math.min(distAt(S.shadow.samples,t),S.target),[sx,sy]=ringPos(sd/S.target);$('wDotSh').setAttribute('cx',sx);$('wDotSh').setAttribute('cy',sy);
+    $('wSh').textContent=(sd/1000).toFixed(2);const ag=Math.abs(Math.round(gap)),closing=gap<-3&&gap>-15;
+    $('wGap').textContent=(gap>=0?'+':'−')+ag;$('wUnit').textContent='METERS';
+    $('wState').textContent=closing?'추월 직전!':ag<5?'나란히':gap>0?'앞서는 중':'쫓는 중';
+    sc.classList.toggle('ahead',gap>=5);sc.classList.toggle('behind',gap<=-5);sc.classList.toggle('closing',closing);
+    if(closing&&!wWasClosing){try{navigator.vibrate?.([40,60,40])}catch{}}wWasClosing=closing;
+  }else{$('wSh').textContent='-';$('wGap').textContent=(S.dist/1000).toFixed(2);$('wUnit').textContent='KM';$('wState').textContent=S.cond==='A'?'기록 측정 중':'첫 기록';
+    sc.classList.remove('ahead','behind','closing')}
+}
+function wDone(rec){
+  $('wscreen').classList.remove('ahead','behind','closing');const v=$('wDone');wShow('wDone');
+  const head=rec.finalGap!=null?`<div class="wres">${rec.finalGap>=0?'+':'−'}${Math.abs(rec.finalGap)}m</div><div class="wsub">${rec.finalGap>=0?'어제의 나를 추월!':'이번엔 Shadow 승'}${rec.timeDiff!=null?`<br>${Math.abs(rec.timeDiff)}초 ${rec.timeDiff>=0?'단축':'느림'}`:''}</div>`
+    :`<div class="wres">${(rec.dist/1000).toFixed(2)}<small style="font-size:7cqmin">km</small></div><div class="wsub">${fmtTime(rec.dur)} · ${fmtPace(rec.dur/(rec.dist/1000||1))}</div>`;
+  const qs=[['motivation','더 열심히 달리고 싶었나요?'],['intention','다음에도 달리고 싶나요?']];let step=-1;const ans={};
+  const next=()=>{step++;
+    if(step===0){v.innerHTML=head+'<button class="wok" id="wNext">설문 2문항</button>';$('wNext').onclick=next;return}
+    if(step<=qs.length){const [k,q]=qs[step-1];v.innerHTML=`<div class="wsub" style="color:#fff;font-weight:800">${q}</div><div class="wq">${[1,2,3,4,5].map(n=>`<button data-v="${n}">${n}</button>`).join('')}</div><div class="wsub" style="font-size:4.5cqmin">1 전혀 · 5 매우</div>`;
+      v.querySelectorAll('.wq button').forEach(b=>b.onclick=()=>{ans[k]=+b.dataset.v;next()});return}
+    const r=runs.find(x=>x.id===rec.id);if(r){r.survey={...(r.survey||{}),...ans,partial:true,via:'watch',at:Date.now()};persistRuns()}
+    v.innerHTML='<div class="wres" style="font-size:12cqmin">저장됨</div><div class="wsub">나머지 설문은<br>휴대폰 기록 탭에서</div><button class="wok" id="wNext">확인</button>';$('wNext').onclick=()=>wShow('wHome')};
+  next();
+}
+$('watchPreviewBtn').onclick=()=>{settings.screen='watch';persistSet();bindSettings();applyScreenMode()};
+$('wExit').onclick=()=>{settings.screen='phone';persistSet();if(location.hash==='#watch')history.replaceState(null,'',location.pathname+location.search);bindSettings();applyScreenMode();renderHome()};
+window.addEventListener('hashchange',applyScreenMode);
+
+bindSettings();renderHome();applyScreenMode();
 </script>
 </body>
 </html>
