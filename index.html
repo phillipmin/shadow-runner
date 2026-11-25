@@ -158,13 +158,16 @@
   .wexit{width:auto;background:transparent;color:#F5F1EA;border:2px solid #45434C;font-size:14px;padding:10px 16px}
   body:not(.wpreview) .wexit{display:none}
   @media (prefers-reduced-motion:reduce){.wscreen.closing .wr-bg,.wflash.go{animation:none}}
+  .pline{display:block;margin-top:6px;margin-left:auto;width:max-content;max-width:100%;font-size:12px;font-weight:800;letter-spacing:.02em;
+    background:rgba(30,29,34,.55);color:#fff;border-radius:99px;padding:4px 10px 4px 8px}
+  .pline::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3B82C4;margin-right:6px;box-shadow:0 0 0 2px #fff}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v5.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v6.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -200,6 +203,17 @@
     <p class="small" id="shadowHint"></p>
   </div>
 
+  <label for="pacerSel">페이스메이커</label>
+  <select id="pacerSel"></select>
+  <p class="small" id="pacerHint"></p>
+
+  <div class="card" id="mpCard">
+    <div style="font-weight:800">같은 코스 러너와 함께</div>
+    <div class="small" id="mpStatus" style="margin-top:4px"></div>
+    <label style="font-weight:600"><input type="checkbox" id="ghostsOn" style="width:auto"> 공유된 다른 러너 기록을 아바타로 함께 보기</label>
+    <label style="font-weight:600"><input type="checkbox" id="liveOn" style="width:auto"> 실시간 함께 달리기 (달리는 동안 내 위치를 같은 코스 러너에게 공유)</label>
+  </div>
+
   <label for="target">목표 거리 (km)</label>
   <input id="target" type="number" inputmode="decimal" min="0.2" step="0.1" value="5">
 
@@ -217,6 +231,23 @@
 
 <!-- SETTINGS -->
 <section id="tab-settings" class="hidden">
+  <h2>내 러너</h2>
+  <div class="card">
+    <div class="row" style="align-items:center">
+      <img id="photoPrev" alt="" style="flex:0 0 72px;width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--line);border:3px solid var(--orange)">
+      <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+        <label class="btn ghost" style="text-align:center;margin:0;padding:10px">프로필 사진 고르기<input type="file" id="photoIn" accept="image/*" class="hidden"></label>
+        <button class="x" id="photoDel" style="text-align:left">사진 지우기</button>
+      </div>
+    </div>
+    <label for="photoPos">3D 화면에서 사진 위치</label>
+    <select id="photoPos"><option value="head">머리 위</option><option value="back">등</option><option value="off">표시 안 함</option></select>
+    <label for="nick">닉네임 (다른 러너에게 보이는 이름)</label>
+    <input id="nick" maxlength="12" placeholder="예: 새벽러너">
+    <label for="avatarColor">아바타 색 (다른 러너 화면에서의 내 색)</label>
+    <select id="avatarColor"><option value="#F5532D">주황</option><option value="#3B82C4">파랑</option><option value="#4E9A5B">초록</option><option value="#8A5CC2">보라</option><option value="#D9A21B">노랑</option><option value="#D9487D">분홍</option></select>
+    <p class="small">프로필 사진은 이 기기에만 저장되고 다른 러너에게 전송되지 않아요.</p>
+  </div>
   <h2>연구 설정</h2>
   <div class="card">
     <label for="screenMode" style="margin-top:0">화면 모드</label>
@@ -256,6 +287,7 @@
 <section id="tab-summary" class="hidden">
   <p class="eyebrow" style="margin-top:18px">RUN COMPLETE</p>
   <div class="card accent" id="sumCard"></div>
+  <button class="ghost" id="shareBtn" hidden>같은 코스 러너에게 이 기록 공유</button>
   <h2>운동 직후 설문</h2>
   <p class="sub">솔직하게 응답해주세요. (1 = 전혀 아니다, 5 = 매우 그렇다)</p>
   <div id="survey"></div>
@@ -275,7 +307,7 @@
       <button class="wcourse" id="wCourse">코스</button>
       <div class="wsub" id="wInfo"></div>
       <button class="wgo" id="wGo">출발</button>
-      <div class="wrow"><button class="wchip" id="wCond">B Shadow</button><button class="wchip" id="wDemo">데모</button></div>
+      <div class="wrow"><button class="wchip" id="wCond">B Shadow</button><button class="wchip" id="wPacer">PACER 자동</button><button class="wchip" id="wDemo">데모</button></div>
     </section>
     <section class="wv" id="wRun" hidden style="padding:0">
       <svg class="wring" viewBox="0 0 200 200" aria-hidden="true"><circle class="wr-bg" cx="100" cy="100" r="90"/>
@@ -304,7 +336,7 @@
   <div class="gap">
     <div><div class="num" id="gapNum">0</div>
     <div class="unit" id="gapUnit">METERS</div></div>
-    <div class="msg" id="gapMsg">출발!</div>
+    <div class="msg"><span id="gapMsg">출발!</span><span class="pline" id="pacerLine" hidden></span></div>
   </div>
   <div class="mapwrap">
     <canvas id="map" aria-label="나와 Shadow의 위치 지도"></canvas>
@@ -341,9 +373,10 @@ const LS_RUNS='sr.runs.v1', LS_SET='sr.settings.v1';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){notice('저장 실패: 브라우저 저장 공간을 사용할 수 없습니다. JSON 백업으로 기록을 보관하세요.');return false}};
 let runs=load(LS_RUNS,[]);
-let settings=Object.assign({view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5},load(LS_SET,{}));
+let settings=Object.assign({pacer:'auto',ghosts:true,live:false,nick:'',color:'#F5532D',photoPos:'head',view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5},load(LS_SET,{}));
 const persistRuns=()=>save(LS_RUNS,runs);
 const persistSet=()=>save(LS_SET,settings);
+const LS_PHOTO='sr.photo.v1';let photoURL=null;try{photoURL=localStorage.getItem(LS_PHOTO)}catch{}
 
 /* ============ utils ============ */
 const $=id=>document.getElementById(id);
@@ -387,6 +420,10 @@ function renderHome(){
   const courses=[...new Set(runs.map(r=>r.course).filter(Boolean))];
   $('courseList').innerHTML=courses.map(c=>`<option value="${esc(c)}">`).join('');
   renderShadowOptions();
+  $('pacerSel').innerHTML='<option value="off">없음</option><option value="auto">자동 (Shadow 추월 후 등장, 추월할 때마다 10초씩 빨라짐)</option>'+PACE_OPTS.map(p=>`<option value="${p}">${fmtPace(p)} /km 고정</option>`).join('');
+  $('pacerSel').value=settings.pacer;
+  $('pacerHint').textContent=settings.pacer==='auto'?'Shadow를 추월하면 내 평균보다 10초 빠른 페이스메이커가 나타나요. 추월할 때마다 10초씩 빨라져요 (5\'00" → 3\'00").':settings.pacer==='off'?'':'처음부터 이 페이스로 함께 달려요.';
+  $('ghostsOn').checked=!!settings.ghosts;$('liveOn').checked=!!settings.live;renderMP();
   $('demoCard').classList.toggle('hidden',runs.some(r=>r.course==='데모 코스'));
   $('simNote').textContent=settings.simOn?'⚠ GPS 시뮬레이션 모드 (설정에서 끌 수 있어요)':'';
 }
@@ -396,20 +433,29 @@ function renderShadowOptions(){
   const best=cands.slice().sort((a,b)=>b.dist/b.dur-a.dist/a.dur)[0];
   $('shadowSel').innerHTML=cands.length?cands.map(r=>`<option value="${r.id}">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} (${fmtPace(r.dur/(r.dist/1000))})${r===best?' ★최고':''}${r.sim?' [SIM]':''}</option>`).join('')
     :'<option value="">이 코스의 과거 기록 없음</option>';
+  const shared=sharedRunsFor(course);
+  if(shared.length)$('shadowSel').insertAdjacentHTML('beforeend','<optgroup label="다른 러너 (공유된 기록)">'+shared.map(x=>`<option value="u:${esc(x.key)}">${esc(x.nick)} · ${(x.dist/1000).toFixed(2)}km · ${fmtTime(x.dur)} (${fmtPace(x.dur/(x.dist/1000))})</option>`).join('')+'</optgroup>');
+  if(!cands.length&&shared.length)$('shadowHint').textContent='내 기록은 없지만 같은 코스 러너의 기록을 Shadow로 고를 수 있어요.';
   $('shadowHint').textContent=cands.length?'최근 기록이 기본 선택됩니다.':'첫 기록이 다음 러닝의 Shadow가 됩니다. 이번엔 기록만 측정해요.';
 }
 document.querySelectorAll('#condSeg button').forEach(b=>b.onclick=()=>{settings.cond=b.dataset.c;persistSet();renderHome()});
-$('course').addEventListener('input',renderShadowOptions);
+$('course').addEventListener('input',()=>{renderShadowOptions();renderMP()});
+const PACE_OPTS=[];for(let p=300;p>=180;p-=10)PACE_OPTS.push(p);
+$('pacerSel').onchange=()=>{settings.pacer=$('pacerSel').value;persistSet();renderHome()};
+$('ghostsOn').onchange=()=>{settings.ghosts=$('ghostsOn').checked;persistSet()};
+$('liveOn').onchange=()=>{settings.live=$('liveOn').checked;persistSet();renderMP()};
 
 /* ============ settings ============ */
 function bindSettings(){
+  $('nick').value=settings.nick||'';$('avatarColor').value=settings.color;$('photoPos').value=settings.photoPos;$('photoPrev').src=photoURL||'data:,';
   $('screenMode').value=settings.screen||'auto';$('wshape').value=settings.wshape||'round';
   $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;
   $('simOn').checked=settings.simOn;$('simPace').value=settings.simPace;$('simSpeedup').value=settings.simSpeedup;
   const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;
     settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;
+    settings.nick=$('nick').value.trim().slice(0,12);settings.color=$('avatarColor').value;settings.photoPos=$('photoPos').value;applyPhoto();
     settings.screen=$('screenMode').value;settings.wshape=$('wshape').value;persistSet();renderHome();applyScreenMode()};
-  ['screenMode','wshape','pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
+  ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
 }
 
 /* ============ voice ============ */
@@ -526,6 +572,9 @@ function renderMap(){
   // Shadow (과거의 나)
   if(sp){const [x,y]=w2s(sp.x,sp.y),[mx0,my0]=w2s(mp.x,mp.y),near=MV.compact&&Math.hypot(x-mx0,y-my0)<30;ctx.globalAlpha=.9;ctx.fillStyle=P.shFill;ctx.strokeStyle=P.shLine;ctx.lineWidth=2.5;ctx.setLineDash([3,3]);
     ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;if(!near)pill(ctx,x,y-(MV.compact?22:26),'SHADOW',P.label,'#fff')}
+  // 페이스메이커 · 다른 러너
+  for(const e of getExtras(t)){const q=proj(e.lat,e.lon),[x,y]=w2s(q.x,q.y);ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(x,y,MV.compact?6:9,0,Math.PI*2);ctx.fill();
+    ctx.lineWidth=2.5;ctx.strokeStyle='#fff';if(e.kind==='ghost')ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);if(!MV.compact)pill(ctx,x,y-22,e.label,e.color,'#fff')}
   // 나: 내비게이션 화살표
   {const [x,y]=w2s(mp.x,mp.y),a=MV.heading-c.rot;ctx.fillStyle='rgba(245,83,45,.18)';ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.fill();
     ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.fill();
@@ -605,14 +654,14 @@ function init3D(){
     // 추월 파티클
     const BN=160,bp=new Float32Array(BN*3);const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bp,3));
     W3.burst=new THREE.Points(bg,new THREE.PointsMaterial({color:0xF5532D,size:.35,transparent:true,depthWrite:false}));W3.burst.visible=false;W3.burst.frustumCulled=false;W3.burst.userData.v=new Float32Array(BN*3);sc.add(W3.burst);
-    Object.assign(W3,{renderer:rd,scene:sc,cam});return true;
+    Object.assign(W3,{renderer:rd,scene:sc,cam,ex:new Map()});applyPhoto();return true;
   }catch(e){console.warn('3D unavailable',e);return false}
 }
 function resetLine(o,far=true){const a=Math.random()*Math.PI*2,r=1.4+Math.random()*4.5;o.x=Math.cos(a)*r;o.y=Math.sin(a)*r*.55;o.z=far?-(25+Math.random()*25):-(2+Math.random()*48);return o}
 function build3D(){
   if(W3.world){W3.scene.remove(W3.world);W3.world.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose?.()})}
-  const wd=new THREE.Group();W3.world=wd;W3.scene.add(wd);W3.trail=null;W3.gapMesh=null;W3.built=true;
-  const sh=S.shadow,tr=sh?.track;if(!(tr?.length>1))return;
+  const wd=new THREE.Group();W3.world=wd;W3.scene.add(wd);W3.trail=null;W3.gapMesh=null;W3.tread=null;W3.built=true;
+  const sh=S.shadow,tr=sh?.track;if(!(tr?.length>1)){buildTread(wd);return}
   const pts=pathXZ(tr);
   wd.add(new THREE.Mesh(ribbonGeo([pts],5,.02),flatMat(0xFFFCF7)));
   wd.add(new THREE.Mesh(ribbonGeo([pts],4.3,.04),flatMat(0x46444C)));
@@ -649,8 +698,8 @@ function fireBurst(ahead){const p=W3.burst,a=p.geometry.attributes.position.arra
   for(let i=0;i<a.length/3;i++){a[i*3]=W3.meP.x;a[i*3+1]=1.4;a[i*3+2]=W3.meP.z;const th=Math.random()*Math.PI*2,ph=Math.random()*1.2,sp=3+Math.random()*7;
     v[i*3]=Math.cos(th)*Math.cos(ph)*sp;v[i*3+1]=Math.sin(ph)*sp+3;v[i*3+2]=Math.sin(th)*Math.cos(ph)*sp}
   p.material.color.set(ahead?0xF5532D:0x5B6B7A);p.visible=true;W3.burstT=1.6}
-function fxOvertake(ahead){
-  const fx=$('fx');fx.innerHTML=`<div class="burst ${ahead?'':'down'}">${ahead?'OVERTAKE!':'추월당했어요'}<small>${ahead?'과거의 나를 추월했어요':'다시 따라잡아요'}</small></div>`;
+function fxOvertake(ahead,title,sub){
+  const fx=$('fx');fx.innerHTML=`<div class="burst ${ahead?'':'down'}">${esc(title||(ahead?'OVERTAKE!':'추월당했어요'))}<small>${esc(sub||(ahead?'과거의 나를 추월했어요':'다시 따라잡아요'))}</small></div>`;
   clearTimeout(fx._t);fx._t=setTimeout(()=>fx.innerHTML='',1600);
   const run=$('run');run.classList.add('flash');setTimeout(()=>run.classList.remove('flash'),130);
   try{navigator.vibrate?.(ahead?[60,40,160]:[220])}catch{}
@@ -668,7 +717,7 @@ function render3D(){
   updateHeading();
   const te=S.elapsed+(S.paused?0:(Date.now()-S.lastWall)/1000*S.k),tgt=xz(ref.lat,ref.lon);
   if(!W3.meP){W3.meP={...tgt};W3.meH=W3.camH=MV.heading;W3.camBack=6.5}
-  const f=1-Math.exp(-dt*3);W3.meP.x+=(tgt.x-W3.meP.x)*f;W3.meP.z+=(tgt.z-W3.meP.z)*f;W3.meH=angLerp(W3.meH,MV.heading,f);
+  const f=1-Math.exp(-dt*8);W3.meP.x+=(tgt.x-W3.meP.x)*f;W3.meP.z+=(tgt.z-W3.meP.z)*f;W3.meH=angLerp(W3.meH,MV.heading,f);
   W3.me.position.set(W3.meP.x,0,W3.meP.z);W3.me.rotation.y=-W3.meH;animateRunner(W3.me,S.paused?0:(S.curSpeed||0),dt);
   // Shadow 러너
   const gap=S.gap||0;
@@ -682,6 +731,18 @@ function render3D(){
     W3.shLabel.position.set(sp.x,2.9,sp.z);const ag=Math.abs(Math.round(gap));
     W3.shLabel.userData.set(ag<5?'SHADOW · 나란히':`SHADOW · ${ag}m ${gap<0?'앞':'뒤'}`,gap<0?'#2E2D33':'#F5532D','#fff');
   }else W3.sh.visible=W3.shLabel.visible=false;
+  // 페이스메이커 · 다른 러너 아바타
+  const seen=new Set();
+  for(const e of getExtras(te)){const o=exRunner(e);seen.add(e.key);const p=xz(e.lat,e.lon);let h=e.h;
+    if(e.lat2!=null){const q=xz(e.lat2,e.lon2);if(Math.hypot(q.x-p.x,q.z-p.z)>.2)h=Math.atan2(q.x-p.x,-(q.z-p.z))}
+    if(h!=null&&isFinite(h))o.h=o.h==null?h:angLerp(o.h,h,f);o.r.position.set(p.x,0,p.z);o.r.rotation.y=-(o.h||0);o.r.visible=o.lb.visible=true;
+    animateRunner(o.r,S.paused?0:e.speed,dt);o.lb.position.set(p.x,2.9,p.z);o.lb.userData.set(e.label,e.color,'#fff')}
+  for(const [k,o] of W3.ex)if(!seen.has(k))o.r.visible=o.lb.visible=false;
+  // 길이 없는 첫 러닝: 내 앞으로 끝없이 이어지는 길
+  if(W3.tread){W3.tread.visible=true;W3.tread.position.set(W3.meP.x,0,W3.meP.z);W3.tread.rotation.y=-W3.meH;const u=W3.tread.userData,m=new THREE.Matrix4(),dd=S.dist;
+    for(let i=0;i<u.nd;i++){m.makeTranslation(0,.06,-(i*5)+(dd%5));u.dash.setMatrixAt(i,m)}u.dash.instanceMatrix.needsUpdate=true;
+    for(let i=0;i<u.nt;i++){const z=-(i*9)+(dd%9),sd=u.side[i],k=u.sc[i];m.compose(new THREE.Vector3(sd,2.9*k,z),new THREE.Quaternion(),new THREE.Vector3(k,k,k));u.tree.setMatrixAt(i,m);
+      m.compose(new THREE.Vector3(sd,.6*k,z),new THREE.Quaternion(),new THREE.Vector3(k,k,k));u.trunk.setMatrixAt(i,m)}u.tree.instanceMatrix.needsUpdate=u.trunk.instanceMatrix.needsUpdate=true}
   // 내가 지나온 길
   if(now-W3.lastTrail>800&&S.track.length>1){W3.lastTrail=now;const g=ribbonGeo([pathXZ(S.track.slice(-900),1)],1.1,.08);
     if(W3.trail){W3.trail.geometry.dispose();W3.trail.geometry=g}else{W3.trail=new THREE.Mesh(g,flatMat(0xF5532D,.8));W3.world.add(W3.trail)}}
@@ -691,10 +752,9 @@ function render3D(){
     const g=ribbonGeo([seg],4.3,.07);if(W3.gapMesh){W3.gapMesh.geometry.dispose();W3.gapMesh.geometry=g}else{W3.gapMesh=new THREE.Mesh(g,flatMat(0xF5532D,.6));W3.world.add(W3.gapMesh)}
     W3.gapMesh.material.color.set(gap>=0?0xF5532D:0x8FA3B5);W3.gapMesh.visible=Math.abs(gap)>=3}
   // 카메라: 내 뒤에서 따라가는 추격 시점
-  W3.camH=angLerp(W3.camH,W3.meH,1-Math.exp(-dt*2));const d=dirOf(W3.camH);
-  let back=6.5/MV.zoomMul;if(S.shadow&&gap>0&&gap<45)back=Math.max(back,gap*.85+6);
-  W3.camBack+=(back-W3.camBack)*(1-Math.exp(-dt*1.5));const cb=W3.camBack,hgt=2.3+cb*.3;
-  W3.cam.position.set(W3.meP.x-d.x*cb,hgt,W3.meP.z-d.z*cb);W3.cam.lookAt(W3.meP.x+d.x*10,1.2,W3.meP.z+d.z*10);
+  // 러너 게임식 고정 3인칭: 카메라를 내 등 뒤에 붙여 나는 화면 아래 중앙에 고정, 길이 앞으로 펼쳐짐
+  W3.camH=W3.meH;const d=dirOf(W3.camH),cb=5.4/MV.zoomMul,hgt=3+cb*.1;
+  W3.cam.position.set(W3.meP.x-d.x*cb,hgt,W3.meP.z-d.z*cb);W3.cam.lookAt(W3.meP.x+d.x*16,.4,W3.meP.z+d.z*16);
   // 속도선: 빠를수록, 추월 직전일수록 강하게
   const closing=$('run').classList.contains('closing'),spd=S.paused?0:(S.curSpeed||0),vel=10+spd*5+(closing?28:0);
   const L=W3.lines,arr=L.geometry.attributes.position.array,st=L.userData.st,len=.5+vel*.045;
@@ -721,10 +781,17 @@ async function startRun(){
   if(!course){notice('코스 이름을 입력해주세요. 같은 코스끼리 Shadow가 연결됩니다.').then(()=>$('course').focus());return}
   const target=Math.max(0.1,+$('target').value||5);
   settings.lastCourse=course;settings.target=target;persistSet();
-  const shadow=settings.cond==='B'?runs.find(r=>r.id===$('shadowSel').value):null;
+  const sv=$('shadowSel').value,shared=sharedRunsFor(course);
+  const shadow=settings.cond==='B'?(sv.startsWith('u:')?shared.find(x=>'u:'+x.key===sv):runs.find(r=>r.id===sv)):null;
+  // 함께 달리는 다른 러너 아바타: 사용자별 가장 빠른 공유 기록 (최대 4명)
+  let others=[];if(settings.ghosts){const best={};for(const x of shared){if('u:'+x.key===sv)continue;const b=best[x.uid];if(!b||x.dist/x.dur>b.dist/b.dur)best[x.uid]=x}others=Object.values(best).slice(0,4);
+    if(course==='데모 코스')others.push(demoGhost())}
   S={id:'r'+Date.now().toString(36),course,cond:settings.cond,target:target*1000,shadowId:shadow?.id||null,shadow,
      sim:settings.simOn,k:settings.simOn?settings.simSpeedup:1,samples:[{t:0,d:0}],track:[],
-     dist:0,elapsed:0,lastWall:null,paused:false,lastPos:null,lastCueAt:0,lastSign:0,leadChanges:0,minGap:0,maxGap:0,start:Date.now()};
+     dist:0,elapsed:0,lastWall:null,paused:false,lastPos:null,lastCueAt:0,lastSign:0,leadChanges:0,minGap:0,maxGap:0,start:Date.now(),
+     others,pacer:null,pacers:[],shadowShared:!!shadow?.uid};
+  if(/^\d+$/.test(settings.pacer))spawnPacer(+settings.pacer,0,0,true);
+  if(settings.live&&MP.room)joinLive(course);
   const run=$('run');run.classList.remove('hidden');run.classList.toggle('cond-a',S.cond==='A');
   $('runTitle').textContent=S.cond==='A'?'GENERAL RUN':(shadow?'SHADOW VS ME':'FIRST RUN · NO SHADOW');
   MV.origin=null;MV.zoomMul=1;MV.cam.ppm=1.5;
@@ -738,7 +805,7 @@ async function startRun(){
       else if(S){clearInterval(S.tick);cancelAnimationFrame(MV.raf);try{S.wake?.release()}catch{}S=null;$('run').classList.add('hidden')}}});
   S.lastWall=Date.now();
   S.tick=setInterval(tick,250);
-  W3.built=false;W3.meP=null;W3.shH=null;W3.burstT=0;if(W3.burst)W3.burst.visible=false;$('fx').innerHTML='';
+  W3.built=false;W3.meP=null;W3.shH=null;W3.burstT=0;clearExtras();if(W3.burst)W3.burst.visible=false;$('fx').innerHTML='';
   if(!watchActive())requestAnimationFrame(()=>setView(settings.view||'3d'));
   else{wShow('wRun');MV.cv=$('wMap');MV.compact=true;MV.W=0;MV.lastF=0;cancelAnimationFrame(MV.raf);requestAnimationFrame(renderMap)}
   say(shadow?'과거의 나와 레이스를 시작합니다.':'러닝을 시작합니다.');
@@ -779,7 +846,7 @@ function tick(){
     $('gapMsg').textContent=closing?'추월 직전! 조금만 더':Math.abs(gap)<5?'과거의 나와 나란히':(gap>0?'과거의 나보다 앞서는 중':'과거의 나를 쫓는 중');
     // 음성: 역전 시 즉시 / 주기적
     const sign=gap>8?1:gap<-8?-1:S.lastSign;
-    if(settings.cueLead&&S.lastSign!==0&&sign!==S.lastSign&&t>20){S.leadChanges++;fxOvertake(sign>0);say(sign>0?'역전! 과거의 나를 추월했어요.':'과거의 나에게 추월당했어요. 힘내요!');S.lastCueAt=t}
+    if(settings.cueLead&&S.lastSign!==0&&sign!==S.lastSign&&t>20){S.leadChanges++;fxOvertake(sign>0);if(sign>0&&settings.pacer==='auto'&&!S.pacer)setTimeout(()=>{if(S&&!S.pacer)spawnPacer(autoPace(S.elapsed),S.elapsed,S.dist)},1800);say(sign>0?'역전! 과거의 나를 추월했어요.':'과거의 나에게 추월당했어요. 힘내요!');S.lastCueAt=t}
     S.lastSign=sign;
     if(settings.cueEvery&&t-S.lastCueAt>=settings.cueEvery){S.lastCueAt=t;say(gapPhrase(gap))}
   }else{
@@ -788,6 +855,16 @@ function tick(){
     if(settings.cueEvery&&S.cond==='B'&&t-S.lastCueAt>=settings.cueEvery){S.lastCueAt=t;say(`${(S.dist/1000).toFixed(1)}킬로미터, ${Math.floor(t/60)}분 경과`)}
   }
   if(S.shadow)$('gapUnit').textContent='METERS';
+  // 페이스메이커
+  if(settings.pacer==='auto'&&!S.pacer&&!S.shadow&&t>60&&S.dist>150)spawnPacer(autoPace(t),t,S.dist);
+  if(S.pacer){const pd=pacerDist(S.pacer,t),pg=S.dist-pd;S.pacerGap=pg;
+    $('pacerLine').hidden=false;$('pacerLine').textContent=`PACER ${fmtPace(S.pacer.pace)} · ${Math.abs(pg)<3?'나란히':Math.abs(Math.round(pg))+'m '+(pg>=0?'뒤':'앞')}`;
+    if(!S.pacer.passed&&pg>15&&t-S.pacer.t0>5){S.pacer.passed=true;S.pacers.at(-1).passT=Math.round(t);
+      if(settings.pacer==='auto'&&S.pacer.pace>180){fxOvertake(true,'PACER 추월!',`다음 페이스메이커 ${fmtPace(S.pacer.pace-10)} 출발`);spawnPacer(S.pacer.pace-10,t,S.dist)}
+      else{fxOvertake(true,'PACER 추월!',`${fmtPace(S.pacer.pace)} 페이스메이커를 제쳤어요`);say('페이스메이커를 추월했어요!')}}
+  }else $('pacerLine').hidden=true;
+  pushPresence();
+  if(MP.named){const n=MP.livePeers().length;$('runTitle').textContent=(S.cond==='A'?'GENERAL RUN':S.shadow?'SHADOW VS ME':'FIRST RUN')+(n?` · LIVE ${n}명`:' · LIVE')}
   if(watchActive())updateWatch();
   if(S.dist>=S.target)finishRun(true);
 }
@@ -803,8 +880,8 @@ async function finishRun(reached){
     dist:Math.round(S.dist),dur:Math.round(t),shadowId:S.shadowId,
     finalGap:S.shadow?Math.round(S.gap):null,timeDiff:shadowT!=null?Math.round(shadowT-t):null,
     minGap:S.shadow?Math.round(S.minGap):null,maxGap:S.shadow?Math.round(S.maxGap):null,leadChanges:S.leadChanges,
-    samples:S.samples,track:S.track,survey:null};
-  const hadShadow=!!S.shadow;S=null;
+    samples:S.samples,track:S.track,survey:null,pacers:S.pacers,othersShown:(S.others||[]).length,live:!!MP.named,shadowShared:S.shadowShared};
+  const hadShadow=!!S.shadow;leaveLive();S=null;
   $('run').classList.add('hidden');
   if(rec.dist<20&&!await ask('이동 거리가 거의 없습니다. 그래도 저장할까요?',{yes:'저장',no:'버리기'})){showTab('home');return}
   runs.push(rec);persistRuns();
@@ -828,7 +905,7 @@ const QUESTIONS=[
 ];
 let curRec=null,answers={};
 function openSummary(rec){
-  curRec=rec;answers={...(rec.survey||{})};delete answers.partial;delete answers.at;delete answers.via;
+  curRec=rec;$('shareBtn').hidden=!(MP.db&&rec.track?.length>1)||isShared(rec.id);answers={...(rec.survey||{})};delete answers.partial;delete answers.at;delete answers.via;
   const pace=fmtPace(rec.dur/(rec.dist/1000));
   let head;
   if(rec.finalGap!=null){const w=rec.finalGap>=0;
@@ -863,9 +940,11 @@ function renderHistory(){
   $('historyList').innerHTML=list.length?list.map(r=>`<div class="card"><div class="list-item"><div>
       <div style="font-weight:800">${esc(r.course)} <span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>${r.sim?'<span class="tag a">SIM</span>':''}${r.survey&&!r.survey.partial?'':`<span class="tag a">${r.survey?'워치 설문만 응답':'설문 미응답'}</span>`}</div>
       <div class="meta">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} · ${fmtPace(r.dur/(r.dist/1000||1))}${r.finalGap!=null?` · vs Shadow ${r.finalGap>=0?'+':''}${r.finalGap}m`:''}</div></div>
-      <div>${r.survey&&!r.survey.partial?'':`<button class="x" data-survey="${r.id}">설문</button>`}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
+      <div>${r.survey&&!r.survey.partial?'':`<button class="x" data-survey="${r.id}">설문</button>`}${MP.db&&r.track?.length>1?(isShared(r.id)?`<button class="x" data-unshare="${r.id}">공유 취소</button>`:`<button class="x" data-share="${r.id}">공유</button>`):''}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
     :'<p class="sub">아직 기록이 없습니다. 첫 러닝을 시작해보세요!</p>';
   $('historyList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await ask('이 기록을 삭제할까요? 되돌릴 수 없습니다.',{yes:'삭제',no:'취소'})){runs=runs.filter(r=>r.id!==b.dataset.del);persistRuns();renderHistory()}});
+  $('historyList').querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRun(runs.find(r=>r.id===b.dataset.share)));
+  $('historyList').querySelectorAll('[data-unshare]').forEach(b=>b.onclick=()=>unshareRun(b.dataset.unshare));
   $('historyList').querySelectorAll('[data-survey]').forEach(b=>b.onclick=()=>openSummary(runs.find(r=>r.id===b.dataset.survey)));
 }
 
@@ -875,9 +954,9 @@ async function download(name,text,type){
   if(dlCap){try{await dlCap.save({filename:name,data:new Blob([text],{type})});}catch(e){if(e?.code!=='dismissed'&&e?.code!=='declined')notice('파일을 저장하지 못했습니다.')}return}
   if(EMBED){notice('이 화면에서는 파일 저장이 지원되지 않습니다.');return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('exportCsv').onclick=()=>{
-  const cols=['pid','run_id','date','course','condition','sim','target_m','distance_m','duration_s','avg_pace_s_per_km','shadow_run_id','final_gap_m','time_diff_s','min_gap_m','max_gap_m','lead_changes','motivation','immersion','enjoyment','intention','growth','rpe'];
+  const cols=['pid','run_id','date','course','condition','sim','target_m','distance_m','duration_s','avg_pace_s_per_km','shadow_run_id','final_gap_m','time_diff_s','min_gap_m','max_gap_m','lead_changes','shadow_shared','pacers_count','pacers_passed','fastest_pacer_passed_s_per_km','others_shown','live','motivation','immersion','enjoyment','intention','growth','rpe'];
   const q=v=>{v=v??'';v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=runs.map(r=>[r.pid,r.id,new Date(r.start).toISOString(),r.course,r.cond,r.sim?1:0,r.target,r.dist,r.dur,r.dist?Math.round(r.dur/(r.dist/1000)):'',r.shadowId,r.finalGap,r.timeDiff,r.minGap,r.maxGap,r.leadChanges,
+  const rows=runs.map(r=>[r.pid,r.id,new Date(r.start).toISOString(),r.course,r.cond,r.sim?1:0,r.target,r.dist,r.dur,r.dist?Math.round(r.dur/(r.dist/1000)):'',r.shadowId,r.finalGap,r.timeDiff,r.minGap,r.maxGap,r.leadChanges,r.shadowShared?1:0,(r.pacers||[]).length,(r.pacers||[]).filter(x=>x.passT!=null).length,((a)=>a.length?Math.min(...a):'')((r.pacers||[]).filter(x=>x.passT!=null).map(x=>x.pace)),r.othersShown||0,r.live?1:0,
     r.survey?.motivation,r.survey?.immersion,r.survey?.enjoyment,r.survey?.intention,r.survey?.growth,r.survey?.rpe].map(q).join(','));
   download(`shadow-runner_${settings.pid||'data'}.csv`,'﻿'+[cols.join(','),...rows].join('\n'),'text/csv');
 };
@@ -901,6 +980,108 @@ function createDemo(){
 $('demoBtn').onclick=()=>{createDemo();
   notice('어제의 나(6분/km, 1km) 기록을 만들었어요. 오늘의 나는 가상 위치로 5분 36초/km 페이스(10배속)로 같은 코스를 달립니다. 출발을 눌러보세요!');
 };
+/* ============ 페이스메이커 ============ */
+function pacerDist(p,t){return p.d0+Math.max(0,t-p.t0)*1000/p.pace}
+function autoPace(t){const avg=S.dist>50?t/(S.dist/1000):300;return Math.max(180,Math.min(300,Math.floor(avg/10)*10-10))}
+function spawnPacer(pace,t,d,quiet){pace=Math.max(180,Math.min(300,pace));S.pacer={pace,t0:t,d0:d,passed:false};S.pacers.push({pace,t0:Math.round(t),passT:null});
+  const m=Math.floor(pace/60),sec=pace%60;if(!quiet)say(`페이스메이커 ${m}분${sec?' '+sec+'초':''} 페이스가 함께 달립니다.`)}
+/* 과거 기록 경로 위 거리 d 지점 (경로가 없으면 내 진행 방향 앞뒤) */
+function routePosAtDist(d){
+  const sh=S.shadow;if(sh?.track?.length>1&&d<=sh.dist){const t=timeToDist(sh.samples,d);if(t!=null)return posAt(sh.track,t)}
+  const me=S.track.at(-1);if(!me||!MV.origin)return null;const mp=proj(me.lat,me.lon),off=d-S.dist,h=MV.heading;return unproj(mp.x+Math.sin(h)*off,mp.y+Math.cos(h)*off)}
+function getExtras(te){const out=[];if(!S||!MV.origin)return out;
+  if(S.pacer){const d=Math.min(pacerDist(S.pacer,te),S.target+30),a=routePosAtDist(d),b=routePosAtDist(d+3);
+    if(a)out.push({key:'pacer',kind:'pacer',label:`PACER ${fmtPace(S.pacer.pace)}`,color:'#3B82C4',lat:a.lat,lon:a.lon,lat2:b?.lat,lon2:b?.lon,speed:1000/S.pacer.pace})}
+  for(const g of S.others||[]){if(!(g.track?.length>1))continue;const a=posAt(g.track,te),b=posAt(g.track,te+2);
+    out.push({key:'g'+g.key,kind:'ghost',label:g.nick,color:g.color,lat:a.lat,lon:a.lon,lat2:b.lat,lon2:b.lon,speed:te<g.dur?(distAt(g.samples,te+2)-distAt(g.samples,te))/2:0})}
+  for(const p of MP.livePeers())out.push({key:'p'+p.peer,kind:'live',label:p.nick+' · LIVE',color:p.color,lat:p.lat,lon:p.lon,h:p.h,speed:p.speed});
+  return out}
+function demoGhost(){ // 데모 코스 전용 가상 러너 (멀티플레이 화면 체험용)
+  const samples=[],track=[];let d=0;for(let t=0;t<=420;t+=2){samples.push({t,d});const p=simPoint(d);track.push({t,lat:p.lat,lon:p.lon});d+=2*(1000/345)*(1+.08*Math.sin(t/31+1))}
+  return{key:'demo',uid:'demo',nick:'데모 러너(가상)',color:'#4E9A5B',samples,track,dist:samples.at(-1).d,dur:420}}
+
+/* ============ 3D: 프로필 사진 · 다른 러너 · 끝없는 길 ============ */
+function exRunner(e){let o=W3.ex.get(e.key);if(o)return o;const c=new THREE.Color(e.color).getHex();
+  const rr=makeRunner(e.kind==='ghost'?{ghost:true,body:c,leg:c,skin:0xffffff}:{body:c,leg:0x2E2D33,skin:0x2E2D33});const lb=makeLabel(false);lb.scale.set(.22,.044,1);
+  W3.scene.add(rr,lb);o={r:rr,lb,h:null};W3.ex.set(e.key,o);return o}
+function clearExtras(){if(!W3.ex)return;for(const o of W3.ex.values()){W3.scene.remove(o.r,o.lb)}W3.ex.clear()}
+function buildTread(wd){
+  const g=new THREE.Group(),straight=[{x:0,z:8},{x:0,z:-260}];
+  g.add(new THREE.Mesh(ribbonGeo([straight],5,.02),flatMat(0xFFFCF7)),new THREE.Mesh(ribbonGeo([straight],4.3,.04),flatMat(0x46444C)));
+  const nd=54,dash=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,.01,2.4),new THREE.MeshBasicMaterial({color:0xFDDCCF}),nd);g.add(dash);
+  const nt=30,tree=new THREE.InstancedMesh(new THREE.ConeGeometry(1.2,3.4,7),new THREE.MeshStandardMaterial({color:0x7E9A6E,flatShading:true}),nt),
+    trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.22,1.2,6),new THREE.MeshStandardMaterial({color:0x8B6B4A}),nt);g.add(tree,trunk);
+  const side=[],sc=[];for(let i=0;i<nt;i++){side.push((i%2?1:-1)*(6+Math.random()*9));sc.push(.7+Math.random()*.8)}
+  g.userData={nd,nt,dash,tree,trunk,side,sc};wd.add(g);W3.tread=g}
+function applyPhoto(){
+  if(!W3.me)return;const u=W3.me.userData;if(u.photo){u.photo.parent.remove(u.photo);u.photo.material.map?.dispose();u.photo.material.dispose();u.photo=null}
+  if(!photoURL||settings.photoPos==='off')return;
+  const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d');
+    c.fillStyle='#F5532D';c.beginPath();c.arc(128,128,128,0,Math.PI*2);c.fill();c.save();c.beginPath();c.arc(128,128,112,0,Math.PI*2);c.clip();c.drawImage(img,16,16,224,224);c.restore();
+    const tex=new THREE.CanvasTexture(cv);
+    if(settings.photoPos==='back'){const m=new THREE.Mesh(new THREE.CircleGeometry(.2,32),new THREE.MeshBasicMaterial({map:tex,transparent:true}));m.position.set(0,1.28,.2);u.body.add(m);u.photo=m}
+    else{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));sp.scale.set(.4,.4,1);sp.position.y=2.05;W3.me.add(sp);u.photo=sp}};
+  img.src=photoURL}
+$('photoIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=new Image();img.onload=()=>{
+    const cv=document.createElement('canvas');cv.width=cv.height=192;const s=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,192,192);
+    photoURL=cv.toDataURL('image/jpeg',.85);try{localStorage.setItem(LS_PHOTO,photoURL)}catch{}$('photoPrev').src=photoURL;applyPhoto();URL.revokeObjectURL(img.src)};
+  img.onerror=()=>notice('이미지를 읽을 수 없어요. JPG나 PNG 사진을 골라주세요.');img.src=URL.createObjectURL(f)};
+$('photoDel').onclick=()=>{photoURL=null;try{localStorage.removeItem(LS_PHOTO)}catch{}$('photoPrev').src='data:,';applyPhoto()};
+
+/* ============ 멀티플레이: 공유 기록(db) · 실시간 함께 달리기(room) ============ */
+const MP={db:null,room:null,user:null,uid:null,shared:[],mine:null,named:null,peers:[],lastPres:0,state:'loading'};
+const courseKey=c=>String(c||'').trim().toLowerCase().replace(/\s+/g,' ');
+function roomName(c){let h=7;for(const ch of courseKey(c))h=(h*31+ch.codePointAt(0))>>>0;return 'c-'+h.toString(36)}
+const okColor=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#7E9A6E';
+const num=v=>typeof v==='number'&&isFinite(v);
+function expandRun(uid,doc,r){ // 다른 사람이 쓴 데이터: 형식 검증 후 사용
+  if(!r||!Array.isArray(r.s)||!Array.isArray(r.p)||r.s.length<2||r.p.length<2||r.s.length>5000||r.p.length>5000)return null;
+  const samples=r.s.filter(a=>Array.isArray(a)&&num(a[0])&&num(a[1])).map(a=>({t:a[0],d:a[1]})),track=r.p.filter(a=>Array.isArray(a)&&num(a[0])&&num(a[1])&&num(a[2])).map(a=>({t:a[0],lat:a[1],lon:a[2]}));
+  if(samples.length<2||track.length<2||!num(r.dist)||!num(r.dur)||r.dist<=0||r.dur<=0)return null;
+  return{key:uid+':'+String(r.id||'').slice(0,40),uid,nick:String(doc.nick||'러너').slice(0,12),color:okColor(doc.color),course:String(r.course||''),dist:r.dist,dur:r.dur,samples,track}}
+function sharedRunsFor(course){const ck=courseKey(course),out=[];if(!ck)return out;
+  for(const d of MP.shared)for(const r of Object.values(d.runs||{})){if(r?.ck!==ck)continue;const x=expandRun(d.uid,d,r);if(x)out.push(x)}
+  return out.sort((a,b)=>a.dur/a.dist-b.dur/b.dist)}
+MP.livePeers=()=>{if(!S||!MP.named)return[];const now=Date.now();
+  return MP.peers.filter(p=>!p.isMe&&p.presence&&p.presence.run&&num(p.presence.lat)&&num(p.presence.lon)&&now-p.updatedAt<15000)
+    .map(p=>({peer:p.peer,nick:String(p.presence.nick||'러너').slice(0,12),color:okColor(p.presence.color),lat:p.presence.lat,lon:p.presence.lon,h:num(p.presence.h)?p.presence.h:0,speed:num(p.presence.speed)?Math.min(10,p.presence.speed):0}))};
+async function initMP(){
+  const use=window.claude?.use;if(typeof use!=='function'){MP.state='local';renderMP();return}
+  try{const [db,room,user]=await Promise.all([use('db'),use('room'),use('user')]);Object.assign(MP,{db,room,user});MP.uid=user?await user.id():null}catch{}
+  MP.state=MP.db||MP.room?'ready':'off';
+  if(MP.db)MP.db.collection('runners').onSnapshot(snap=>{MP.shared=snap.docs.filter(d=>d.id!==MP.uid).map(d=>({uid:d.id,...d.data()}));
+      MP.mine=snap.docs.find(d=>d.id===MP.uid)?.data()||null;if(!S){renderShadowOptions();renderMP();if(!$('tab-history').classList.contains('hidden'))renderHistory()}},
+    ()=>{MP.dbErr=true;renderMP()});
+  renderMP();if(!$('tab-history').classList.contains('hidden'))renderHistory();
+}
+function renderMP(){
+  const st=$('mpStatus');if(!st)return;const dis=MP.state!=='ready';$('liveOn').disabled=!MP.room;$('ghostsOn').disabled=!MP.db&&$('course').value.trim()!=='데모 코스';
+  if(MP.state==='local'){st.textContent='공유·실시간 기능은 claude.ai 링크에서 열었을 때 동작해요. (데모 코스에서는 가상 러너로 미리 볼 수 있어요)';return}
+  if(MP.state==='loading'){st.textContent='연결 중…';return}
+  if(dis){st.textContent='이 화면에서는 공유·실시간 기능을 쓸 수 없어요. 로그인한 상태로, 링크 주인이 초대한 계정으로 열어주세요.';return}
+  const n=sharedRunsFor($('course').value).length,users=MP.shared.length;
+  st.textContent=`기록을 공유한 러너 ${users}명 · 이 코스 공유 기록 ${n}개${MP.db?'':' (공유 기록 사용 불가)'}${MP.room?'':' · 실시간 사용 불가'}${settings.nick?'':' · 설정에서 닉네임을 정해주세요'}`}
+const isShared=id=>!!MP.mine?.runs?.[id];
+function compactRun(r){const pick=(arr,n)=>{const st=Math.max(1,Math.ceil(arr.length/n));return arr.filter((_,i)=>i%st===0||i===arr.length-1)};
+  return{id:r.id,course:r.course,ck:courseKey(r.course),dist:r.dist,dur:r.dur,at:r.start,s:pick(r.samples,900).map(x=>[Math.round(x.t),Math.round(x.d)]),
+    p:pick(r.track,900).map(x=>[Math.round(x.t),+x.lat.toFixed(5),+x.lon.toFixed(5)])}}
+async function writeMine(runsMap){
+  let ids=Object.keys(runsMap).sort((a,b)=>(runsMap[b].at||0)-(runsMap[a].at||0)).slice(0,6),body;
+  for(;;){body={nick:(settings.nick||'러너').slice(0,12),color:settings.color,updatedAt:Date.now(),runs:Object.fromEntries(ids.map(i=>[i,runsMap[i]]))};if(JSON.stringify(body).length<230000||ids.length<=1)break;ids.pop()}
+  await MP.db.doc('runners/'+MP.uid).set(body);MP.mine=body}
+async function shareRun(rec){
+  if(!rec)return;if(!MP.db||!MP.uid){notice('기록 공유는 claude.ai 링크에서 로그인한 상태로 쓸 수 있어요.');return}
+  if(!settings.nick){await notice('먼저 설정 → 내 러너에서 닉네임을 정해주세요. 다른 러너에게 이 이름으로 보여요.');showTab('settings');return}
+  if(!await ask(`이 기록을 '${rec.course}' 코스를 고른 다른 러너들의 화면에 내 아바타로 보여줄까요? 기록에는 실제 이동 경로(위치)가 들어가요.`,{yes:'공유',no:'취소'}))return;
+  try{await writeMine({...(MP.mine?.runs||{}),[rec.id]:compactRun(rec)});notice('공유했어요. 같은 코스를 고른 러너의 화면에서 내 아바타가 달려요.');$('shareBtn').hidden=true;renderHistory()}
+  catch(e){notice(e?.code==='invalid_argument'?'이 링크에서는 기록을 공유할 권한이 없어요. 링크 주인에게 참여(Contributor) 권한을 요청하세요.':e?.code==='quota_exceeded'?'공유 공간이 가득 찼어요. 오래된 공유 기록을 취소해주세요.':'공유하지 못했어요. 잠시 후 다시 시도해주세요.')}}
+async function unshareRun(id){if(!MP.mine)return;const m={...(MP.mine.runs||{})};delete m[id];try{await writeMine(m);renderHistory()}catch{notice('공유를 취소하지 못했어요. 잠시 후 다시 시도해주세요.')}}
+$('shareBtn').onclick=()=>shareRun(curRec);
+async function joinLive(course){try{MP.named=await MP.room.join(roomName(course));MP.unsub=MP.named.onPeers(ch=>{MP.peers=ch.peers},()=>{MP.named=null})}catch{MP.named=null}}
+function pushPresence(){if(!MP.named||!S)return;const me=S.track.at(-1),now=Date.now();if(!me||now-MP.lastPres<1000)return;MP.lastPres=now;
+  MP.named.presence({run:S.id,nick:(settings.nick||'러너').slice(0,12),color:settings.color,lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),h:+MV.heading.toFixed(3),speed:+(S.curSpeed||0).toFixed(2),dist:Math.round(S.dist)}).catch(()=>{})}
+function leaveLive(){try{MP.unsub?.();MP.named?.leave()}catch{}MP.named=null;MP.peers=[]}
+
 /* ============ 스마트워치 화면 ============ */
 const isWatchDevice=()=>Math.min(window.screen?.width||9999,window.innerWidth)<=320;
 function watchActive(){const m=settings.screen||'auto';return location.hash==='#watch'||m==='watch'||(m==='auto'&&isWatchDevice())}
@@ -917,9 +1098,10 @@ function wHome(){
   const sh=runs.filter(r=>r.course===course&&r.samples?.length>1).sort((a,b)=>b.start-a.start)[0];
   $('wCond').textContent=settings.cond==='B'?'B Shadow':'A 일반';
   $('wInfo').innerHTML=settings.cond==='A'?'비교 없이 기록만 측정':sh?`어제의 나 · ${(sh.dist/1000).toFixed(2)}km<br>${fmtTime(sh.dur)} · ${fmtPace(sh.dur/(sh.dist/1000))}`:'첫 기록이 Shadow가 돼요';
-  $('wDemo').hidden=runs.some(r=>r.course==='데모 코스');
+  $('wDemo').hidden=runs.some(r=>r.course==='데모 코스');$('wPacer').textContent=settings.pacer==='off'?'PACER 끔':/^\d+$/.test(settings.pacer)?'PACER '+fmtPace(+settings.pacer):'PACER 자동';
 }
 $('wCourse').onclick=()=>{const cs=wCourses(),i=cs.indexOf(settings.lastCourse);settings.lastCourse=cs[(i+1)%cs.length];persistSet();wHome()};
+$('wPacer').onclick=()=>{settings.pacer=settings.pacer==='off'?'auto':'off';persistSet();wHome()};
 $('wCond').onclick=()=>{settings.cond=settings.cond==='B'?'A':'B';persistSet();wHome()};
 $('wDemo').onclick=()=>{createDemo();wHome()};
 $('wGo').onclick=()=>{$('course').value=settings.lastCourse||'내 코스';renderShadowOptions();$('target').value=settings.target;startRun()};
@@ -962,7 +1144,7 @@ $('watchPreviewBtn').onclick=()=>{settings.screen='watch';persistSet();bindSetti
 $('wExit').onclick=()=>{settings.screen='phone';persistSet();if(location.hash==='#watch')history.replaceState(null,'',location.pathname+location.search);bindSettings();applyScreenMode();renderHome()};
 window.addEventListener('hashchange',applyScreenMode);
 
-bindSettings();renderHome();applyScreenMode();
+bindSettings();renderHome();applyScreenMode();initMP();
 </script>
 </body>
 </html>
