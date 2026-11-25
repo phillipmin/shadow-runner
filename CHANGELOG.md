@@ -4,6 +4,14 @@
 - `index.html` — 단독 실행용 (https에 올리면 실제 GPS 사용)
 - `app.html` — claude.ai 링크 게시용
 
+## v9.0 — 구형 Mac·Safari 호환
+- 배포용 파일(versions/…/index.html, app.html)을 구형 브라우저용으로 변환하는 빌드 단계 추가
+  - JS를 Safari 11 수준 문법으로 변환 (?. ?? 객체 전개 등), 엄격한 ES2017 파서로 검사
+  - 빠진 기능 보완: Array/String.at, Object.fromEntries, 캔버스 roundRect
+- CSS: inset → top/right/bottom/left, 워치 화면 컨테이너 단위(cqmin) → 화면 크기 기준 변수
+- 업데이트 노트를 구형 브라우저에서도 열리는 일반 페이지로도 제공 (notes/update-notes.html)
+- 루트 index.html은 수정용 원본, 배포·호스팅에는 versions/v<버전>/index.html 사용
+
 ## v8.0 — 배경 움직임 끊김 수정
 - 나무가 8m마다 한꺼번에 제자리로 튀던 문제 수정: 나무마다 코스 위 고정 위치를 갖고, 내 뒤로 완전히 지나간 뒤에만 안개 속 맨 앞으로 재배치
 - 화면 거리 계산을 현재 속도 기반으로 바꾸고 뒤로 가지 않게 함: GPS 갱신 때 길이 앞뒤로 출렁이던 문제 수정

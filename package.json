@@ -1,0 +1,9 @@
+{
+  "name": "shadow-runner",
+  "private": true,
+  "description": "Build tools for Shadow Runner (compatibility transpile)",
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "acorn": "8.14.0"
+  }
+}
