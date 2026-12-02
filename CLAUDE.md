@@ -4,6 +4,7 @@
 - `index.html`(수정용 원본)을 고친 뒤 `python3 build.py <버전>` 실행 → 버전 표시 갱신, 구형 브라우저 호환 변환(esbuild, Safari 11 / ES2017 검사), `app.html`·`docs/index.html`(GitHub Pages 공개 주소) 생성, `versions/v<버전>/`에 사본 보관. 처음이면 `npm install` 먼저.
 - 배포·호스팅에는 루트 index.html이 아니라 `versions/v<버전>/index.html`(호환 빌드)을 쓴다.
 - `CHANGELOG.md` 맨 위에 새 버전 항목을 추가한다.
+- 코치 대사(index.html의 `PACKS`)를 바꾸면 `python3 voice/gen.py`로 음성 팩(voices/)을 다시 만든다. 숫자는 대사 맨 앞 `{gap}`·`{pace}`에만 쓴다. Google TTS 키는 환경변수 `GOOGLE_TTS_KEY`(Claude 클라우드 환경은 네트워크 시크릿). 팀원 녹음은 voice/recordings/<말투>-<f|m>/<키>.m4a.
 - 지난 버전 파일(`versions/` 아래)은 수정하지 않는다.
 - GitHub: https://github.com/phillipmin/shadow-runner (main 브랜치, Pages는 main/docs).
 
@@ -13,4 +14,4 @@
 
 ## 저장소 주인만
 - PR을 합친 뒤 버전 번호를 확정하고, 필요하면 GitHub Releases에서 `v<버전>` 태그를 만든다.
-- claude.ai 링크(https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw)에는 `app.html`을 게시하고, 게시 label을 `v<버전>`으로 단다.
+- claude.ai 링크(https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw)에는 `app.html`을 게시하고(음성 팩 `voices/*.mp3·json`도 files로 함께), 게시 label을 `v<버전>`으로 단다.
