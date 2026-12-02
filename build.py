@@ -48,4 +48,8 @@ app = '<title>Shadow Runner</title>\n<meta name="claude:viewport-fit-sides" cont
 open(os.path.join(out, 'app.html'), 'w').write(app)
 if src == 'index.html':
     shutil.copy(os.path.join(out, 'app.html'), 'app.html')
+    # GitHub Pages 공개 주소용 (호환 빌드)
+    os.makedirs('docs', exist_ok=True)
+    shutil.copy(os.path.join(out, 'index.html'), 'docs/index.html')
+    open('docs/.nojekyll', 'w').close()
 print('built', out, '(compatible build)')
