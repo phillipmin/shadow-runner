@@ -45,6 +45,10 @@ Claude Code가 열리면 방법 A의 3번처럼 요청합니다. 직접 고칠 �
 - **충돌이 나면** Claude에게 "최신 main을 받아서 충돌 해결해줘"라고 요청하세요.
 - **새 버전 받기:** 작업 전에 `git pull` (방법 A는 새 세션을 열면 자동으로 최신 버전).
 
+## 코치 음성을 바꾸거나 녹음하려면
+- **대사 수정:** `index.html`의 `PACKS`에서 고칩니다. 숫자는 대사 맨 앞 `{gap}`(거리)·`{pace}`(페이스)에만 넣을 수 있어요. 고친 뒤 `python3 voice/gen.py`로 음성 팩을 다시 만듭니다 (Google TTS API 키 필요: 환경변수 `GOOGLE_TTS_KEY`. 키가 없으면 PR에 "음성 다시 만들어 주세요"라고 남겨주세요).
+- **내 목소리로 녹음:** `voice/recordings/busan-m/SCRIPT.md`처럼 대본의 문장을 한 줄씩 녹음해, 파일 이름을 키 그대로(`gap50.m4a` 등) 해당 폴더에 넣고 PR을 올려주세요. 다른 말투 대본은 `python3 voice/gen.py --script <말투>-<f|m>`로 만들 수 있어요.
+
 ## 참고
 - 공개 주소(GitHub Pages)에서는 실제 GPS를 쓸 수 있고, 멀티플레이는 claude.ai 링크에서만 됩니다.
 - claude.ai 링크(https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw)는 저장소 주인만 다시 게시할 수 있습니다.

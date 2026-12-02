@@ -52,4 +52,7 @@ if src == 'index.html':
     os.makedirs('docs', exist_ok=True)
     shutil.copy(os.path.join(out, 'index.html'), 'docs/index.html')
     open('docs/.nojekyll', 'w').close()
+    # 고품질 음성 팩 (voice/gen.py가 만든 voices/) → 공개 주소에서도 쓰도록 복사
+    if os.path.isdir('voices'):
+        shutil.copytree('voices', 'docs/voices', dirs_exist_ok=True)
 print('built', out, '(compatible build)')
