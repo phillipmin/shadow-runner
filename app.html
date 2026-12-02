@@ -76,7 +76,7 @@
   #run.view3d>.top,#run.view3d>.gap,#run.view3d>.stats,#run.view3d>.gpsbar,#run.view3d>.controls{position:relative;z-index:2}
   #run.view3d .stats{margin-top:auto}
   #run.view3d .stat{background:rgba(30,29,34,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  #run.view3d .mapzoom{top:auto;bottom:calc(200px + env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:2}
+  #run.view3d .mapzoom{top:auto;bottom:calc(275px + env(safe-area-inset-bottom,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:2}
   #run .vignette{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 60px 10px rgba(255,255,255,0)}
   #run.closing .vignette{animation:pulse .8s ease-in-out infinite}
   #run.flash .vignette{background:rgba(255,255,255,.55)}
@@ -156,11 +156,20 @@
   .pline{display:block;margin-top:6px;margin-left:auto;width:max-content;max-width:100%;font-size:12px;font-weight:800;letter-spacing:.02em;
     background:rgba(30,29,34,.55);color:#fff;border-radius:99px;padding:4px 10px 4px 8px}
   .pline::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3B82C4;margin-right:6px;box-shadow:0 0 0 2px #fff}
+  .pline.cad::before{background:#4E9A5B}
+  .pline.cad.metro::before{animation:beat .35s ease-out infinite}
+  @keyframes beat{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+  .coachsub{font-size:14px;font-weight:700;line-height:1.4;text-align:center;background:rgba(30,29,34,.55);color:#fff;border-radius:12px;padding:8px 12px;opacity:0;transition:opacity .35s;min-height:0}
+  .coachsub.show{opacity:1}
+  #run.view3d>.coachsub{position:relative;z-index:2;margin-top:auto}
+  #run.view3d>.coachsub+.stats{margin-top:0}
+  .vrow{display:flex;gap:8px;margin-top:12px}.vrow button{flex:1;padding:12px 8px;font-size:14px}
+  @media (prefers-reduced-motion:reduce){.pline.cad.metro::before{animation:none}}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v9.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v10.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -240,6 +249,23 @@
     <label for="avatarColor">아바타 색 (다른 러너 화면에서의 내 색)</label>
     <select id="avatarColor"><option value="#F5532D">주황</option><option value="#3B82C4">파랑</option><option value="#4E9A5B">초록</option><option value="#8A5CC2">보라</option><option value="#D9A21B">노랑</option><option value="#D9487D">분홍</option></select>
     <p class="small">프로필 사진은 이 기기에만 저장되고 다른 러너에게 전송되지 않아요.</p>
+  </div>
+  <h2>음성 코치</h2>
+  <div class="card">
+    <label for="vPack" style="margin-top:0">말투</label>
+    <select id="vPack"></select>
+    <label for="vGender">목소리</label>
+    <select id="vGender"><option value="auto">말투에 맞게 자동</option><option value="f">여성</option><option value="m">남성</option></select>
+    <label for="vEngine">음성 엔진</label>
+    <select id="vEngine"><option value="device">휴대폰 기본 음성 (어디서나)</option><option value="claude">Claude 고품질 음성 (claude.ai 링크 · Chrome/PC)</option></select>
+    <label for="vRate">말 빠르기 <span id="vRateVal"></span></label>
+    <input id="vRate" type="range" min="0.8" max="1.3" step="0.05" value="1">
+    <div class="vrow"><button class="secondary" id="vTest">미리 듣기</button><button class="ghost" id="mTest">메트로놈 듣기</button></div>
+    <p class="small" id="vInfo"></p>
+    <label style="margin-top:16px"><input type="checkbox" id="cadCoach" checked style="width:auto"> 케이던스 코치 (발걸음이 느려지면 메트로놈으로 리듬 회복)</label>
+    <label for="cadTarget">목표 케이던스</label>
+    <select id="cadTarget"><option value="auto">자동 (초반 내 리듬 기준)</option></select>
+    <p class="small">케이던스는 1분당 걸음 수(spm)예요. 휴대폰 움직임 센서로 재고, 센서를 쓸 수 없으면 속도로 추정해요.</p>
   </div>
   <h2>연구 설정</h2>
   <div class="card">
@@ -329,7 +355,7 @@
   <div class="gap">
     <div><div class="num" id="gapNum">0</div>
     <div class="unit" id="gapUnit">METERS</div></div>
-    <div class="msg"><span id="gapMsg">출발!</span><span class="pline" id="pacerLine" hidden></span></div>
+    <div class="msg"><span id="gapMsg">출발!</span><span class="pline" id="pacerLine" hidden></span><span class="pline cad" id="cadLine" hidden></span></div>
   </div>
   <div class="mapwrap">
     <canvas id="map" aria-label="나와 Shadow의 위치 지도"></canvas>
@@ -337,6 +363,7 @@
     <button class="mapbtn" id="orientBtn">진행방향 ▲</button>
     <div class="mapzoom"><button id="zoomIn" aria-label="확대">+</button><button id="zoomOut" aria-label="축소">−</button></div>
   </div>
+  <div class="coachsub" id="coachSub" aria-live="polite"></div>
   <div class="stats">
     <div class="stat"><div class="v" id="sMe">0.00</div><div class="k">ME · KM</div></div>
     <div class="stat"><div class="v" id="sSh">0.00</div><div class="k" id="sShK">SHADOW · KM</div></div>
@@ -443,7 +470,7 @@ const save = (k, v) => {
   }
 };
 let runs = load(LS_RUNS, []);
-let settings = Object.assign({ pacer: "auto", ghosts: true, live: false, nick: "", color: "#F5532D", photoPos: "head", view: "3d", pid: "", cueEvery: 60, cueLead: true, simOn: EMBED || !("geolocation" in navigator), simPace: 6, simSpeedup: 10, cond: "B", lastCourse: "", target: 5 }, load(LS_SET, {}));
+let settings = Object.assign({ vPack: "friend", vGender: "auto", vEngine: "device", vRate: 1, cadCoach: true, cadTarget: "auto", pacer: "auto", ghosts: true, live: false, nick: "", color: "#F5532D", photoPos: "head", view: "3d", pid: "", cueEvery: 60, cueLead: true, simOn: EMBED || !("geolocation" in navigator), simPace: 6, simSpeedup: 10, cond: "B", lastCourse: "", target: 5 }, load(LS_SET, {}));
 const persistRuns = () => save(LS_RUNS, runs);
 const persistSet = () => save(LS_SET, settings);
 const LS_PHOTO = "sr.photo.v1";
@@ -581,21 +608,319 @@ function bindSettings() {
   };
   ["nick", "avatarColor", "photoPos", "screenMode", "wshape", "pid", "cueEvery", "cueLead", "simOn", "simPace", "simSpeedup"].forEach((id) => $(id).addEventListener("change", upd));
 }
-function say(text) {
+const PACKS = { "friend": { "label": "찐친 (반말·드립)", "lang": "ko-KR", "gender": "auto", "rate": 1.05, "pitch": 1.05, "cvoice": "buttery", "lines": { "start": ["자, 어제의 너랑 한판 붙자. 오늘은 봐주지 마!", "출발! 어제의 너 벌써 신발끈 묶고 있더라. 가자!", "레이스 시작! 오늘 이기면 치킨 각이다.", "좋아, 시작이야. 숨은 편하게, 다리는 가볍게!", "어제의 너가 '오늘도 내가 이기겠지?' 이러던데. 보여주자!"], "startSolo": ["오늘 기록이 내일의 라이벌이 된다! 천천히 가보자.", "출발! 오늘은 미래의 너한테 숙제 내주는 날이야.", "시작! 무리하지 말고 기분 좋게 가자."], "ahead": ["{gap} 앞이야. 어제의 너, 지금 땀 좀 흘리겠는데?", "오 {gap} 리드! 이 리듬 그대로 가자.", "앞서고 있어, {gap}. 뒤돌아보지 마, 소금기둥 된다.", "{gap} 앞! 지금 폼 완전 러너 같아.", "{gap} 앞이다. 어제의 너가 '쟤 원래 저렇게 빨랐어?' 하는 중."], "aheadBig": ["{gap}나 앞이야! 어제의 너 지금 멀리서 손 흔들고 있어.", "와 {gap} 차이. 이 정도면 거의 다른 사람인데?", "{gap} 앞! 너무 신나서 오버페이스만 조심하자."], "behind": ["{gap} 뒤야. 아직 충분히 따라잡을 수 있어!", "어제의 너가 {gap} 앞에서 약 올리고 있어. 가만둘 거야?", "{gap} 차이! 팔 좀 더 흔들어 보자, 다리가 따라온다.", "살짝 밀렸어, {gap}. 괜찮아, 지금부터가 진짜야.", "{gap} 뒤. 빨리 가야 해! 이러다 따라잡히는 게 아니라 버려지겠어!"], "behindBig": ["{gap} 뒤... 어제의 너 오늘 커피 마시고 왔나 봐. 우리도 힘내자!", "{gap} 차이네. 조급해하지 말고 조금씩 줄여보자.", "어제의 너가 저 멀리 {gap} 앞이야. 한 걸음씩 갉아먹자!"], "even": ["지금 완전 나란히야! 누가 먼저 치고 나갈까?", "어깨 나란히! 여기서 조금만 밀어붙이면 네가 이겨.", "팽팽하다 팽팽해! 숨 고르고 한 번 가보자."], "closing": ["거의 다 왔어! 어제의 너 등이 보인다!", "{gap}만 더! 지금 한 번만 힘 줘!", "따라잡을 수 있어, 바로 앞이야! 가자가자!", "지금이야! 조금만 더 밀면 추월이야!"], "overtake": ["추월! 어제의 너 지금 입 벌어졌어!", "지나갔다! 오늘의 네가 이겼어, 계속 가!", "나이스! 역전이야. 뒤에서 어제의 너 울고 있다.", "좋았어! 이제 뒤는 신경 쓰지 말고 네 페이스로!"], "overtaken": ["앗, 어제의 너가 치고 나갔어! 그냥 둘 거야?", "추월당했다! 괜찮아, 다시 잡으면 돼.", "어제의 너 오늘 좀 하네? 자존심 걸고 다시 가자!", "따라잡혔어! 빨리 가야 해, 이대로 보내면 내일 놀림받는다!"], "solo": ["{km}킬로 왔어. 지금 리듬 좋다!", "벌써 {min}분째! 숨 편하게, 어깨 힘 빼고.", "잘 가고 있어. 이 기록이 내일 너의 라이벌이야.", "다리야 미안, 조금만 더 부탁해!"], "km": ["{km}킬로 통과! 이번 1킬로 {pace}. 좋다!", "{km}킬로 찍었어! 페이스 {pace}. 물 한 모금 생각나지?", "{km}킬로! 이번 구간 {pace}. 다리 아직 쌩쌩하지?"], "final200": ["마지막 200미터! 남은 거 다 쏟아부어!", "200미터 남았어! 결승선에서 사진 찍는다 생각하고 폼 잡자!", "거의 끝! 마지막은 웃으면서 들어가자!"], "finishWin": ["완주! 어제의 너보다 {gap} 앞에서 끝났어. 오늘 너 최고였어!", "이겼다! 오늘 저녁 메뉴는 네가 고르는 걸로.", "완주 축하해! 어제의 너, 내일 복수하러 온대."], "finishLose": ["완주! 이번엔 어제의 너가 {gap} 앞섰어. 다음엔 꼭 잡자!", "끝까지 달린 게 이긴 거야. 다음엔 복수전이다!", "완주 수고했어! 어제의 너 오늘 컨디션 좋았나 봐."], "finishSolo": ["완주! 오늘 기록 저장했어. 다음엔 이 기록이랑 붙는다!", "수고했어! 스트레칭 잊지 말고!"], "pacerOn": ["{pace} 페이스메이커 등장! 저 친구 따라가 보자.", "새 라이벌 등장, {pace} 페이스메이커! 붙어보자고.", "{pace}짜리 페이스메이커가 옆에 왔어. 놓치지 마!"], "pacerPass": ["페이스메이커도 제쳤어! 너 오늘 뭐 먹었어?", "페이스메이커 추월! 다음 상대 나와라!", "나이스! 페이스메이커가 당황했어."], "cadDrop": ["발걸음이 무거워졌어. 지금 나오는 소리에 맞춰서 발 디뎌봐!", "케이던스 떨어졌다! 이 소리에 맞춰 짧고 빠르게!", "다리가 꾀부리네? 이 소리에 맞춰서 톡톡톡!"], "cadOk": ["리듬 돌아왔어! 메트로놈은 이제 끌게.", "좋아, 발걸음 살아났다! 그대로 가자.", "완벽해! 이 리듬 기억해 둬."], "pause": ["잠깐 쉬어가자. 물 마셔!", "일시정지! 숨 고르고 와."], "resume": ["다시 출발! 몸 다시 데우자.", "가자! 어제의 너 기다리는 중이야."] } }, "coachF": { "label": "다정한 코치 (여성·존댓말)", "lang": "ko-KR", "gender": "f", "rate": 0.98, "pitch": 1.05, "cvoice": "airy", "lines": { "start": ["어제의 나와의 레이스를 시작할게요. 편안하게 출발해 볼까요?", "오늘도 나와 주셨네요! 어제의 나와 즐겁게 겨뤄봐요.", "출발합니다. 처음 1분은 몸 푸는 느낌으로 가볍게요."], "startSolo": ["오늘의 기록이 다음 레이스의 Shadow가 돼요. 기분 좋게 출발해요.", "출발할게요. 오늘은 내 몸 상태를 들어보는 날이에요."], "ahead": ["어제보다 {gap} 앞서고 있어요. 정말 잘하고 계세요!", "{gap} 앞이에요. 지금 호흡 그대로 유지해 볼까요?", "앞서고 있어요, {gap}! 어깨 힘은 살짝 빼 볼게요."], "aheadBig": ["{gap}나 앞서고 있어요! 오늘 컨디션 최고네요.", "{gap} 차이예요. 페이스만 너무 올리지 않게 조심해요."], "behind": ["{gap} 뒤에 있어요. 조금만 속도를 올려볼까요?", "어제의 나가 {gap} 앞에 있어요. 팔을 조금 더 힘 있게 흔들어 봐요.", "{gap} 차이예요. 충분히 따라잡을 수 있어요!"], "behindBig": ["{gap} 뒤예요. 괜찮아요, 끝까지 가면 결과는 몰라요.", "조금 멀어졌어요, {gap}. 호흡 정리하고 다시 따라가 봐요."], "even": ["지금 어제의 나와 나란히 달리고 있어요!", "어깨를 나란히 하고 있어요. 조금만 힘 내면 앞설 수 있어요."], "closing": ["거의 따라잡았어요! 조금만 더요!", "{gap}만 더 가면 추월이에요. 할 수 있어요!", "바로 앞이에요! 지금 힘을 내 봐요!"], "overtake": ["추월 성공이에요! 정말 멋져요!", "어제의 나를 넘어섰어요! 이 페이스 그대로 가요.", "해냈어요! 오늘의 내가 한 걸음 더 성장했네요."], "overtaken": ["어제의 나가 앞서 나갔어요. 아직 늦지 않았어요!", "조금 밀렸지만 괜찮아요. 다시 따라가 봐요!"], "solo": ["{km}킬로미터 달렸어요. 아주 좋은 리듬이에요.", "{min}분째 달리고 있어요. 호흡이 편안한지 느껴보세요."], "km": ["{km}킬로미터 통과! 이번 구간 페이스는 {pace}예요.", "{km}킬로미터예요. 이번 1킬로는 {pace}. 잘하고 계세요!"], "final200": ["마지막 200미터예요! 남은 힘을 모두 써 볼까요?", "결승선이 보여요! 끝까지 힘내세요!"], "finishWin": ["완주! 어제의 나보다 {gap} 앞에서 마쳤어요. 정말 대단해요!", "오늘 레이스 승리예요! 충분히 쉬어 주세요."], "finishLose": ["완주하셨어요! 오늘은 {gap} 차이였어요. 다음엔 분명 이길 거예요.", "끝까지 달린 것 자체가 대단해요. 수고 많으셨어요!"], "finishSolo": ["완주하셨어요! 오늘 기록은 다음 레이스의 Shadow가 될 거예요.", "수고하셨어요! 가벼운 스트레칭으로 마무리해요."], "pacerOn": ["{pace} 페이스메이커가 함께 달려요. 옆에 붙어 가 볼까요?", "페이스메이커가 나왔어요, {pace} 페이스예요."], "pacerPass": ["페이스메이커를 추월했어요! 정말 잘 달리시네요.", "페이스메이커도 넘어섰어요! 다음 목표로 가 볼까요?"], "cadDrop": ["발걸음이 조금 느려졌어요. 지금 들리는 소리에 맞춰 달려 볼까요?", "케이던스가 떨어지고 있어요. 이 박자에 맞춰 보폭을 조금 짧게 해 보세요."], "cadOk": ["리듬이 돌아왔어요! 소리는 이제 끌게요.", "아주 좋아요. 이 박자를 기억해 두세요."], "pause": ["잠시 쉬어 갈게요. 충분히 호흡하세요."], "resume": ["다시 출발할게요. 천천히 속도를 올려요."] } }, "coachM": { "label": "열혈 코치 (남성·파이팅)", "lang": "ko-KR", "gender": "m", "rate": 1.08, "pitch": 0.95, "cvoice": "rounded", "lines": { "start": ["가자! 어제의 너, 오늘 박살 내러 왔다!", "출발! 심장 뛰는 소리 들리지? 그게 엔진 소리다!", "레이스 시작이다! 오늘 한계 한번 넘어보자!"], "startSolo": ["출발! 오늘 기록이 미래의 너한테 도전장이다!", "가자! 오늘은 네가 기준이 되는 날이다!"], "ahead": ["{gap} 리드! 좋아, 고삐 늦추지 마!", "{gap} 앞이다! 이게 바로 성장이다!", "앞서고 있다, {gap}! 이 기세 그대로 밀어붙여!"], "aheadBig": ["{gap} 차이! 완전 압도하고 있다!", "{gap} 앞! 오늘 너 장난 아니다!"], "behind": ["{gap} 뒤다! 이대로 질 거야? 아니잖아!", "{gap} 밀렸다! 팔 흔들고 땅 차! 지금!", "어제의 너가 {gap} 앞이다. 쫓아가! 잡을 수 있다!"], "behindBig": ["{gap} 뒤! 포기는 배추 셀 때나 하는 거다!", "{gap} 차이? 아직 레이스 안 끝났다!"], "even": ["나란히다! 지금 치고 나가!", "동점이다! 여기서 이기는 쪽이 진짜다!"], "closing": ["{gap}! 거의 다 왔다! 지금 터뜨려!", "보인다 보여! 마지막으로 한 번 더!", "지금이다! 추월해!"], "overtake": ["추월! 그래 이거다!", "넘었다! 어제의 너 따위 상대가 안 된다!", "역전! 멈추지 마, 끝까지 간다!"], "overtaken": ["뒤집혔다! 이대로 보내줄 거야? 다시 잡아!", "역전당했다! 자존심 상하지? 그 힘으로 뛰어!"], "solo": ["{km}킬로! 좋아, 계속 간다!", "{min}분째! 아직 연료 많이 남았다!"], "km": ["{km}킬로 통과! 구간 {pace}! 좋다!", "{km}킬로! {pace}! 다음 1킬로 더 세게!"], "final200": ["200미터! 전부 쏟아부어! 아끼지 마!", "마지막이다! 전력 질주!"], "finishWin": ["완주! {gap} 차이 승리! 오늘 너가 챔피언이다!", "이겼다! 오늘의 너, 진짜 멋있었다!"], "finishLose": ["완주! {gap} 차이로 졌다. 이 분함 기억해, 다음에 갚아준다!", "끝까지 뛴 너, 그게 진짜 승리다!"], "finishSolo": ["완주! 오늘 기록이 다음 상대다! 수고했다!"], "pacerOn": ["{pace} 페이스메이커 등장! 붙어! 놓치지 마!", "새 상대다, {pace}! 덤벼!"], "pacerPass": ["페이스메이커 격파! 다음 나와!", "페이스메이커도 제쳤다! 오늘 너 미쳤다!"], "cadDrop": ["발 느려졌다! 이 박자에 맞춰! 하나 둘 하나 둘!", "케이던스 떨어졌다! 소리에 맞춰 발 빨리!"], "cadOk": ["리듬 복구! 좋아, 그대로 간다!", "다리 살아났다! 메트로놈 끈다!"], "pause": ["잠깐 숨 돌려! 금방 다시 간다!"], "resume": ["다시 간다! 시동 걸어!"] } }, "busan": { "label": "경상도 친구 (사투리)", "lang": "ko-KR", "gender": "m", "rate": 1.05, "pitch": 1, "cvoice": "glassy", "lines": { "start": ["자, 어제의 니랑 한판 붙어보자! 퍼뜩 가자!", "출발이다! 오늘은 단디 해래이!", "시작이데이! 어제의 니한테 질 끼가? 아이제?"], "startSolo": ["출발! 오늘 기록이 내일 니 라이벌 된데이.", "가자! 무리하지 말고 기분 좋게 뛰라."], "ahead": ["{gap} 앞이다! 와 니 쫌 치네!", "{gap}나 앞섰다 아이가! 이대로 쭉 가래이.", "앞서고 있다, {gap}! 억수로 잘한데이!"], "aheadBig": ["{gap} 차이다! 어제의 니 지금 숨 넘어간다 카더라.", "와, {gap} 앞이네! 니 오늘 날라댕긴다!"], "behind": ["{gap} 뒤다! 니 지금 뭐하노, 퍼뜩 따라가라!", "어제의 니가 {gap} 앞에 있다. 마! 정신 단디 챙기라!", "{gap} 차이다! 쫌만 더 땡기라, 따라잡는다!"], "behindBig": ["{gap}나 뒤다! 괘안타, 아직 안 끝났데이.", "{gap} 뒤라꼬? 니 어디 소풍 왔나? 가자!"], "even": ["지금 딱 나란히다! 여서 치고 나가면 니가 이긴다!", "똑같다 똑같아! 쫌만 더 힘 내래이!"], "closing": ["거의 다 왔다! 쫌만 더 땡기라!", "{gap}만 더 가면 된다! 지금이다, 퍼뜩!", "바로 앞이다! 니 할 수 있다 아이가!"], "overtake": ["추월했다! 와 니 진짜 쥑이네!", "넘어섰다! 어제의 니 지금 입 쩍 벌어졌다!", "됐다 됐어! 이대로 쭉 가래이!"], "overtaken": ["아이고, 따라잡혔다! 그냥 보내줄 끼가?", "어제의 니가 치고 나갔데이! 퍼뜩 다시 잡으라!"], "solo": ["{km}키로 왔다! 잘하고 있데이.", "벌써 {min}분째다! 숨 편하게 쉬라."], "km": ["{km}키로 통과! 이번 구간 {pace}다. 좋다 좋아!", "{km}키로다! 페이스 {pace}. 다리 괘안나?"], "final200": ["마지막 200미터다! 있는 거 다 쏟아부어래이!", "다 왔다! 끝까지 단디 뛰라!"], "finishWin": ["완주! 어제의 니보다 {gap} 앞섰다! 니가 최고다!", "이겼데이! 오늘 저녁은 돼지국밥 한 그릇 해라!"], "finishLose": ["완주! 이번엔 {gap} 졌다. 괘안타, 담에 갚아주면 된다!", "끝까지 뛴 기 어디고! 수고했데이!"], "finishSolo": ["완주했다! 오늘 기록 저장해 놨데이. 수고했다!"], "pacerOn": ["{pace} 페이스메이커 나왔다! 저 사람 따라가 보자!", "페이스메이커 등장이다, {pace}! 놓치지 마래이!"], "pacerPass": ["페이스메이커도 제꼈다! 니 오늘 와 이리 잘하노!", "페이스메이커 추월! 다음 사람 나와라 캐라!"], "cadDrop": ["발이 쫌 느려졌데이. 이 소리에 맞춰가 뛰어 봐라!", "케이던스 떨어졌다! 이 박자 맞춰가 톡톡 뛰라!"], "cadOk": ["리듬 돌아왔다! 소리는 인자 끈데이.", "됐다, 발걸음 살았다! 이대로 가래이!"], "pause": ["잠깐 쉬어 가자. 물 한 모금 해라."], "resume": ["다시 가자! 몸 식기 전에 퍼뜩!"] } }, "en": { "label": "English buddy (영어)", "lang": "en-US", "gender": "auto", "rate": 1.02, "pitch": 1, "cvoice": "buttery", "lines": { "start": ["Race on! Yesterday's you is already lacing up. Let's go!", "Here we go. Easy first minute, then we hunt.", "Game on! Beat yesterday's you and you pick dinner tonight."], "startSolo": ["Let's roll! Today's run becomes tomorrow's rival.", "Off we go. Nice and easy, find your rhythm."], "ahead": ["You're {gap} ahead. Yesterday's you is sweating!", "{gap} in front. Keep that rhythm!", "Leading by {gap}. Don't look back, just cruise."], "aheadBig": ["{gap} ahead! You're on fire today.", "Whoa, a {gap} lead. Just don't burn out!"], "behind": ["{gap} behind. Totally catchable!", "Yesterday's you is {gap} ahead and smirking. You gonna let that slide?", "{gap} gap. Pump those arms, the legs will follow."], "behindBig": ["{gap} behind. No panic, chip away one step at a time.", "{gap} back. The race isn't over till it's over!"], "even": ["Neck and neck! Who's gonna blink first?", "Dead even. A little push and it's yours."], "closing": ["Almost there! I can see their back!", "Just {gap} to go. Push now!", "Right there! Go, go, go!"], "overtake": ["Overtake! Yesterday's you is speechless!", "You passed! Keep it rolling!", "Boom! New leader, and it's you."], "overtaken": ["Uh oh, yesterday's you just slipped past. Get it back!", "Passed! No worries, reel them back in."], "solo": ["{km} k done. Rhythm looks great!", "{min} minutes in. Relax the shoulders, breathe easy."], "km": ["Kilometer {km}! That split was {pace}.", "{km} k down. Split: {pace}. Nice work!"], "final200": ["Final 200 meters! Empty the tank!", "Home stretch! Finish strong and smile for the camera!"], "finishWin": ["Finished! {gap} ahead of yesterday's you. Legend!", "You won! Treat yourself tonight."], "finishLose": ["Done! Yesterday's you won by {gap}. Rematch next time!", "You finished, and that's the real win. Great job!"], "finishSolo": ["Finished! Today's run is saved as your next rival."], "pacerOn": ["A {pace} pacer just showed up. Stick with them!", "New rival: the {pace} pacer. Let's go get 'em."], "pacerPass": ["You dropped the pacer! Next!", "Pacer passed! Who even are you today?"], "cadDrop": ["Your steps are slowing down. Match this beat!", "Cadence dropping! Quick, light steps, right on the click."], "cadOk": ["Rhythm's back! Turning the beat off.", "Perfect, you got it. Remember that rhythm."], "pause": ["Quick break. Grab some water."], "resume": ["And we're back! Ease into it."] } } };
+const FEM = /yuna|sora|heami|sunhi|jimin|seoyeon|yujin|female|여성|samantha|karen|zira|aria|jenny|victoria|moira|tessa|serena|\bava\b|allison|susan|nicky|libby|sonia|natasha|google 한국의|google us english/i;
+const MAL = /injoon|minjun|hyunsu|bongjin|gookmin|jinho|\bmale\b|남성|\balex\b|daniel|david|\bguy\b|\bfred\b|\btom\b|aaron|arthur|ryan|christopher|\beric\b|davis|\btony\b|thomas|rishi|reed|evan|nathan/i;
+function pack() {
+  return PACKS[settings.vPack] || PACKS.friend;
+}
+function wantGender() {
+  return settings.vGender === "auto" ? pack().gender : settings.vGender;
+}
+function pickVoice(lang, gender) {
+  const all = "speechSynthesis" in window ? speechSynthesis.getVoices() : [], L = lang.toLowerCase(), norm = (v) => (v.lang || "").replace("_", "-").toLowerCase();
+  let best = null, bs = -1e9;
+  for (const v of all) {
+    if (!norm(v).startsWith(L.slice(0, 2))) continue;
+    let sc = norm(v) === L ? 2 : 0;
+    if (/natural|neural|online|premium|enhanced|siri/i.test(v.name)) sc += 4;
+    const g2 = MAL.test(v.name) ? "m" : FEM.test(v.name) ? "f" : "?";
+    if (gender !== "auto") {
+      if (g2 === gender) sc += 10;
+      else if (g2 !== "?") sc -= 5;
+    }
+    if (sc > bs) {
+      bs = sc;
+      best = v;
+    }
+  }
+  const g = best ? MAL.test(best.name) ? "m" : FEM.test(best.name) ? "f" : "?" : "?";
+  return { voice: best, matched: gender === "auto" || g === gender, pitchAdj: gender === "m" && g !== "m" ? 0.78 : gender === "f" && g === "m" ? 1.2 : 1 };
+}
+const Voice = {
+  until: 0,
+  prio: 0,
+  cap: null,
+  capOk: true,
+  say(text, prio = 1) {
+    if (!text) return;
+    const now = Date.now();
+    if (now < this.until && prio <= this.prio) return;
+    this.prio = prio;
+    const P = pack(), rate = Math.max(0.6, Math.min(1.6, (settings.vRate || 1) * P.rate)), est = 900 + text.length * (P.lang === "en-US" ? 65 : 115) / rate;
+    this.until = now + est;
+    Metro.duck(est);
+    subtitle(text, est);
+    if (settings.vEngine === "claude" && this.cap && this.capOk) {
+      this.cap.speak(text, { voice: P.cvoice, rate, language: P.lang === "en-US" ? "en" : "ko" }).catch((e) => {
+        if (e && (e.code === "not_granted" || e.code === "unavailable")) this.capOk = false;
+        if (!e || e.code !== "stopped") this.device(text, rate);
+      });
+      return;
+    }
+    this.device(text, rate);
+  },
+  device(text, rate) {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const P = pack(), pv = pickVoice(P.lang, wantGender()), u = new SpeechSynthesisUtterance(text);
+      u.lang = P.lang;
+      if (pv.voice) u.voice = pv.voice;
+      u.rate = rate;
+      u.pitch = Math.max(0.5, Math.min(2, P.pitch * pv.pitchAdj));
+      u.onend = () => {
+        this.until = Math.min(this.until, Date.now() + 300);
+      };
+      speechSynthesis.speak(u);
+    } catch (e) {
+    }
+  }
+};
+(async () => {
+  var _a, _b;
   try {
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
-    u.rate = 1.05;
-    speechSynthesis.speak(u);
+    Voice.cap = await ((_b = (_a = window.claude) == null ? void 0 : _a.use) == null ? void 0 : _b.call(_a, "tts"));
   } catch (e) {
   }
+  renderVoiceInfo();
+})();
+if ("speechSynthesis" in window) try {
+  speechSynthesis.onvoiceschanged = () => renderVoiceInfo();
+} catch (e) {
 }
-function gapPhrase(g) {
-  const m = Math.round(Math.abs(g));
-  if (m < 5) return "과거의 나와 나란히 달리고 있어요.";
-  return g > 0 ? "과거의 나보다 ".concat(m, "미터 앞서 있어요.") : "과거의 나보다 ".concat(m, "미터 뒤처져 있어요.");
+const lastLine = {};
+function fmtVar(k, v) {
+  const en = pack().lang === "en-US";
+  if (k === "gap") return en ? "".concat(v, " meters") : "".concat(v, "미터");
+  if (k === "pace") {
+    const m = Math.floor(v / 60), sc = Math.round(v % 60);
+    return en ? "".concat(m, ":").concat(String(sc).padStart(2, "0")) : "".concat(m, "분").concat(sc ? " " + sc + "초" : "");
+  }
+  return String(v);
+}
+function coachLine(ev, vars = {}) {
+  const arr = pack().lines[ev];
+  if (!arr || !arr.length) return "";
+  let i;
+  do {
+    i = Math.floor(Math.random() * arr.length);
+  } while (arr.length > 1 && i === lastLine[ev]);
+  lastLine[ev] = i;
+  return arr[i].replace(/\{(\w+)\}/g, (_, k) => vars[k] == null ? "" : fmtVar(k, vars[k]));
+}
+function coach(ev, vars, prio = 1) {
+  const t = coachLine(ev, vars);
+  Voice.say(t, prio);
+  return t;
+}
+function say(text) {
+  Voice.say(text, 2);
+}
+function subtitle(text, ms) {
+  const el = $("coachSub");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), Math.max(2500, ms + 800));
+}
+const Metro = {
+  ctx: null,
+  master: null,
+  on: false,
+  bpm: 170,
+  next: 0,
+  beat: 0,
+  timer: null,
+  since: 0,
+  unlock() {
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume();
+    } catch (e) {
+    }
+  },
+  start(bpm) {
+    this.unlock();
+    if (!this.ctx) return;
+    this.bpm = Math.max(120, Math.min(220, bpm || 170));
+    if (this.on) return;
+    this.on = true;
+    this.since = Date.now();
+    this.beat = 0;
+    this.next = this.ctx.currentTime + 0.08;
+    this.timer = setInterval(() => this.sched(), 25);
+    this.sched();
+  },
+  sched() {
+    const c = this.ctx;
+    while (this.next < c.currentTime + 0.12) {
+      this.click(this.next, this.beat % 2 === 0);
+      this.next += 60 / this.bpm;
+      this.beat++;
+    }
+  },
+  click(t, acc) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = "triangle";
+    o.frequency.value = acc ? 1480 : 1110;
+    g.gain.setValueAtTime(1e-4, t);
+    g.gain.exponentialRampToValueAtTime(acc ? 0.55 : 0.38, t + 4e-3);
+    g.gain.exponentialRampToValueAtTime(1e-4, t + 0.07);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.08);
+  },
+  duck(ms) {
+    if (!this.ctx || !this.master) return;
+    const g = this.master.gain, t = this.ctx.currentTime;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0.3, t + 0.08);
+      g.setValueAtTime(0.3, t + ms / 1e3);
+      g.linearRampToValueAtTime(1, t + ms / 1e3 + 0.3);
+    } catch (e) {
+    }
+  },
+  stop() {
+    this.on = false;
+    clearInterval(this.timer);
+    this.timer = null;
+  }
+};
+const Cad = {
+  steps: [],
+  lp: 0,
+  avg: 0,
+  above: false,
+  last: 0,
+  on: false,
+  ok: false,
+  h: null,
+  start() {
+    this.steps = [];
+    this.ok = false;
+    this.lp = this.avg = 0;
+    if (this.on) return;
+    const add = () => {
+      this.h = this.h || ((e) => this.onMotion(e));
+      window.addEventListener("devicemotion", this.h);
+      this.on = true;
+    };
+    try {
+      const DM = window.DeviceMotionEvent;
+      if (DM && typeof DM.requestPermission === "function") DM.requestPermission().then((r) => {
+        if (r === "granted") add();
+      }).catch(() => {
+      });
+      else if (DM) add();
+    } catch (e) {
+    }
+  },
+  stop() {
+    if (this.h) window.removeEventListener("devicemotion", this.h);
+    this.on = false;
+  },
+  onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null) return;
+    this.ok = true;
+    const m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), now = performance.now();
+    this.lp = this.lp ? this.lp * 0.75 + m * 0.25 : m;
+    this.avg = this.avg ? this.avg * 0.99 + m * 0.01 : m;
+    if (!this.above && this.lp > this.avg + 1.5 && now - this.last > 240) {
+      this.above = true;
+      this.last = now;
+      this.steps.push(now);
+    } else if (this.above && this.lp < this.avg + 0.3) this.above = false;
+    while (this.steps.length && now - this.steps[0] > 12e3) this.steps.shift();
+  },
+  measured() {
+    const st = this.steps, n = st.length;
+    if (!this.ok || n < 8) return 0;
+    const span = (st[n - 1] - st[0]) / 1e3, v = span > 4 ? (n - 1) / span * 60 : 0;
+    return v >= 100 && v <= 230 ? v : 0;
+  }
+};
+function getCadence() {
+  if (S.sim) {
+    const re = (Date.now() - S.realStart) / 1e3, helped = Metro.on && Date.now() - Metro.since > 5e3;
+    if (helped) S.simHelped = true;
+    const tgt = re > 7 && !S.simHelped ? 153 : 172;
+    S.simCad += (tgt - S.simCad) * 0.08;
+    return { spm: S.simCad + (Math.random() - 0.5) * 2, src: "시뮬레이션" };
+  }
+  const m = Cad.measured();
+  if (m) return { spm: m, src: "센서" };
+  const v = S.curSpeed || 0;
+  return v > 1 ? { spm: Math.min(200, 60 * v / (0.6 + 0.13 * v)), src: "추정" } : { spm: 0, src: "" };
+}
+const median = (a) => {
+  const b = a.slice().sort((x, y) => x - y);
+  return b[Math.floor(b.length / 2)];
+};
+function cadenceCoach() {
+  if (!settings.cadCoach || S.paused) {
+    $("cadLine").hidden = true;
+    return;
+  }
+  const now = Date.now(), re = (now - S.realStart) / 1e3, { spm, src } = getCadence(), W = S.sim ? 3500 : 6e3;
+  S.cadNow = spm;
+  $("cadLine").hidden = !spm;
+  $("cadLine").classList.toggle("metro", Metro.on);
+  if (Metro.on) $("cadLine").style.setProperty("--b", 60 / Metro.bpm + "s");
+  $("cadLine").textContent = "♪ ".concat(Math.round(spm)).concat(src === "추정" ? "~" : "", " spm").concat(Metro.on ? " · 박자 " + Metro.bpm : "");
+  $("cadLine").title = src ? "케이던스: " + src : "";
+  if (!spm || !S.sim && (S.curSpeed || 0) < 1.2) return;
+  if (/^\d+$/.test(settings.cadTarget)) S.cadBase = +settings.cadTarget;
+  else if (!S.cadBase) {
+    if (S.sim) {
+      S.cadBase = 172;
+    } else {
+      if (re >= 15) S.cadSamples.push(spm);
+      if (S.cadSamples.length >= 40) S.cadBase = Math.round(median(S.cadSamples));
+    }
+  }
+  if (!S.cadBase) return;
+  if (!Metro.on) {
+    if (S.metroPending) return;
+    if (spm < S.cadBase * 0.93) {
+      S.cadLow = S.cadLow || now;
+      if (now - S.cadLow > W && now - (S.cadLastCoach || 0) > 45e3) {
+        S.cadLastCoach = now;
+        S.cadDrops++;
+        S.metroPending = true;
+        coach("cadDrop", { cad: Math.round(spm) }, 3);
+        setTimeout(() => {
+          S && (S.metroPending = false);
+          if (S && !S.paused) Metro.start(S.cadBase);
+        }, 2600);
+      }
+    } else S.cadLow = 0;
+  } else {
+    if (spm >= S.cadBase * 0.97) {
+      S.cadOk = S.cadOk || now;
+      if (now - S.cadOk > W) {
+        Metro.stop();
+        S.cadOk = 0;
+        S.cadLow = 0;
+        coach("cadOk", {}, 2);
+      }
+    } else S.cadOk = 0;
+    if (now - Metro.since > 12e4) {
+      Metro.stop();
+      S.cadLow = 0;
+    }
+  }
 }
 function realGps(onPos2, onErr) {
   if (!("geolocation" in navigator)) {
@@ -989,7 +1314,7 @@ function ribbonGeo(paths, w, y) {
   g.setIndex(idx);
   return g;
 }
-const flatMat = (c, op = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1 });
+const flatMat = (c, op = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: op < 1, opacity: op, side: THREE.DoubleSide, depthWrite: op >= 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 function makeLabel(att) {
   const cv = document.createElement("canvas");
   cv.width = 480;
@@ -1130,11 +1455,12 @@ function init3D() {
     const dl = new THREE.DirectionalLight(16777215, 0.75);
     dl.position.set(40, 80, 20);
     sc.add(dl);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(5e3, 5e3), new THREE.MeshBasicMaterial({ color: 15391942 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200, 24, 24), new THREE.MeshBasicMaterial({ color: 15391942 }));
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.06;
     sc.add(ground);
     const grid = new THREE.GridHelper(600, 60, 14470066, 14470066);
-    grid.position.y = 0.01;
+    grid.position.y = -0.04;
     sc.add(grid);
     W3.grid = grid;
     W3.me = makeRunner({ shirt: 16077613 });
@@ -1450,6 +1776,8 @@ async function startRun() {
   settings.lastCourse = course;
   settings.target = target;
   persistSet();
+  Metro.unlock();
+  if (!settings.simOn) Cad.start();
   const sv = $("shadowSel").value, shared = sharedRunsFor(course);
   const shadow = settings.cond === "B" ? sv.startsWith("u:") ? shared.find((x) => "u:" + x.key === sv) : runs.find((r) => r.id === sv) : null;
   let others = [];
@@ -1488,7 +1816,15 @@ async function startRun() {
     others,
     pacer: null,
     pacers: [],
-    shadowShared: !!(shadow == null ? void 0 : shadow.uid)
+    shadowShared: !!(shadow == null ? void 0 : shadow.uid),
+    realStart: Date.now(),
+    lastCueReal: 0,
+    cadSamples: [],
+    cadBase: null,
+    cadDrops: 0,
+    simCad: 172,
+    lastKm: 0,
+    lastKmT: 0
   };
   if (/^\d+$/.test(settings.pacer)) spawnPacer(+settings.pacer, 0, 0, true);
   if (settings.live && MP.room) joinLive(course);
@@ -1551,7 +1887,7 @@ async function startRun() {
     cancelAnimationFrame(MV.raf);
     requestAnimationFrame(renderMap);
   }
-  say(shadow ? "과거의 나와 레이스를 시작합니다." : "러닝을 시작합니다.");
+  coach(shadow ? "start" : "startSolo", {}, 3);
   tick();
 }
 function onPos(p) {
@@ -1601,24 +1937,43 @@ function tick() {
       if (sign > 0 && settings.pacer === "auto" && !S.pacer) setTimeout(() => {
         if (S && !S.pacer) spawnPacer(autoPace(S.elapsed), S.elapsed, S.dist);
       }, 1800);
-      say(sign > 0 ? "역전! 과거의 나를 추월했어요." : "과거의 나에게 추월당했어요. 힘내요!");
+      coach(sign > 0 ? "overtake" : "overtaken", {}, 3);
       S.lastCueAt = t;
     }
     S.lastSign = sign;
-    if (settings.cueEvery && t - S.lastCueAt >= settings.cueEvery) {
+    const ag = Math.round(Math.abs(gap));
+    if (closing && !S.wasClosing && Date.now() - (S.lastClosingCue || 0) > 2e4) {
+      S.lastClosingCue = Date.now();
+      coach("closing", { gap: ag }, 2);
+    }
+    S.wasClosing = closing;
+    if (settings.cueEvery && t - S.lastCueAt >= settings.cueEvery && Date.now() - S.lastCueReal > 8e3) {
       S.lastCueAt = t;
-      say(gapPhrase(gap));
+      S.lastCueReal = Date.now();
+      coach(ag < 5 ? "even" : gap > 0 ? ag > 50 ? "aheadBig" : "ahead" : ag > 50 ? "behindBig" : "behind", { gap: ag });
     }
   } else {
     $("gapNum").textContent = (S.dist / 1e3).toFixed(2);
     $("gapUnit").textContent = "KILOMETERS";
     $("gapMsg").textContent = S.cond === "A" ? "기록은 운동 후에 확인해요" : "이 기록이 다음 Shadow가 됩니다";
-    if (settings.cueEvery && S.cond === "B" && t - S.lastCueAt >= settings.cueEvery) {
+    if (settings.cueEvery && t - S.lastCueAt >= settings.cueEvery && Date.now() - S.lastCueReal > 8e3) {
       S.lastCueAt = t;
-      say("".concat((S.dist / 1e3).toFixed(1), "킬로미터, ").concat(Math.floor(t / 60), "분 경과"));
+      S.lastCueReal = Date.now();
+      coach("solo", { km: (S.dist / 1e3).toFixed(1), min: Math.floor(t / 60) });
     }
   }
   if (S.shadow) $("gapUnit").textContent = "METERS";
+  const kmNow = Math.floor(S.dist / 1e3);
+  if (kmNow > S.lastKm && !S.paused && S.dist < S.target - 30) {
+    coach("km", { km: kmNow, pace: t - S.lastKmT }, 2);
+    S.lastKm = kmNow;
+    S.lastKmT = t;
+  }
+  if (!S.said200 && S.target >= 600 && S.target - S.dist < 200) {
+    S.said200 = true;
+    coach("final200", {}, 2);
+  }
+  cadenceCoach();
   if (settings.pacer === "auto" && !S.pacer && !S.shadow && t > 60 && S.dist > 150) spawnPacer(autoPace(t), t, S.dist);
   if (S.pacer) {
     const pd = pacerDist(S.pacer, t), pg = S.dist - pd;
@@ -1630,10 +1985,11 @@ function tick() {
       S.pacers.at(-1).passT = Math.round(t);
       if (settings.pacer === "auto" && S.pacer.pace > 180) {
         fxOvertake(true, "PACER 추월!", "다음 페이스메이커 ".concat(fmtPace(S.pacer.pace - 10), " 출발"));
-        spawnPacer(S.pacer.pace - 10, t, S.dist);
+        coach("pacerPass", {}, 3);
+        spawnPacer(S.pacer.pace - 10, t, S.dist, true);
       } else {
         fxOvertake(true, "PACER 추월!", "".concat(fmtPace(S.pacer.pace), " 페이스메이커를 제쳤어요"));
-        say("페이스메이커를 추월했어요!");
+        coach("pacerPass", {}, 3);
       }
     }
   } else $("pacerLine").hidden = true;
@@ -1650,7 +2006,8 @@ $("pauseBtn").onclick = () => {
   S.paused = !S.paused;
   S.lastPos = null;
   $("pauseBtn").textContent = S.paused ? "재개" : "일시정지";
-  say(S.paused ? "일시정지" : "다시 달려요");
+  if (S.paused) Metro.stop();
+  coach(S.paused ? "pause" : "resume", {}, 3);
 };
 $("stopBtn").onclick = async () => {
   if (S && await ask("러닝을 종료할까요?", { yes: "종료", no: "계속 달리기" }) && S) finishRun(false);
@@ -1661,6 +2018,8 @@ async function finishRun(reached) {
   S.finishing = true;
   clearInterval(S.tick);
   cancelAnimationFrame(MV.raf);
+  Metro.stop();
+  Cad.stop();
   $("run").classList.remove("closing", "flash");
   (_a = S.stopLoc) == null ? void 0 : _a.call(S);
   try {
@@ -1691,6 +2050,9 @@ async function finishRun(reached) {
     track: S.track,
     survey: null,
     pacers: S.pacers,
+    cadBase: S.cadBase || null,
+    cadDrops: S.cadDrops || 0,
+    voicePack: settings.vPack,
     othersShown: (S.others || []).length,
     live: !!MP.named,
     shadowShared: S.shadowShared
@@ -1705,8 +2067,8 @@ async function finishRun(reached) {
   }
   runs.push(rec);
   persistRuns();
-  if (hadShadow) say(rec.finalGap >= 0 ? "완주! 과거의 나보다 ".concat(Math.abs(rec.finalGap), "미터 앞섰어요.") : "완주! 다음엔 과거의 나를 추월해봐요.");
-  else say("러닝 완료!");
+  if (hadShadow) coach(rec.finalGap >= 0 ? "finishWin" : "finishLose", { gap: Math.abs(rec.finalGap) }, 3);
+  else coach("finishSolo", {}, 3);
   if (watchActive()) {
     wDone(rec);
     return;
@@ -1814,14 +2176,14 @@ async function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
 }
 $("exportCsv").onclick = () => {
-  const cols = ["pid", "run_id", "date", "course", "condition", "sim", "target_m", "distance_m", "duration_s", "avg_pace_s_per_km", "shadow_run_id", "final_gap_m", "time_diff_s", "min_gap_m", "max_gap_m", "lead_changes", "shadow_shared", "pacers_count", "pacers_passed", "fastest_pacer_passed_s_per_km", "others_shown", "live", "motivation", "immersion", "enjoyment", "intention", "growth", "rpe"];
+  const cols = ["pid", "run_id", "date", "course", "condition", "sim", "target_m", "distance_m", "duration_s", "avg_pace_s_per_km", "shadow_run_id", "final_gap_m", "time_diff_s", "min_gap_m", "max_gap_m", "lead_changes", "shadow_shared", "pacers_count", "pacers_passed", "fastest_pacer_passed_s_per_km", "others_shown", "live", "cadence_base_spm", "cadence_drops", "voice_pack", "motivation", "immersion", "enjoyment", "intention", "growth", "rpe"];
   const q = (v) => {
     v = v != null ? v : "";
     v = String(v);
     return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   };
   const rows = runs.map((r) => {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     return [
       r.pid,
       r.id,
@@ -1845,12 +2207,15 @@ $("exportCsv").onclick = () => {
       ((a) => a.length ? Math.min(...a) : "")((r.pacers || []).filter((x) => x.passT != null).map((x) => x.pace)),
       r.othersShown || 0,
       r.live ? 1 : 0,
-      (_a = r.survey) == null ? void 0 : _a.motivation,
-      (_b = r.survey) == null ? void 0 : _b.immersion,
-      (_c = r.survey) == null ? void 0 : _c.enjoyment,
-      (_d = r.survey) == null ? void 0 : _d.intention,
-      (_e = r.survey) == null ? void 0 : _e.growth,
-      (_f = r.survey) == null ? void 0 : _f.rpe
+      (_a = r.cadBase) != null ? _a : "",
+      (_b = r.cadDrops) != null ? _b : "",
+      r.voicePack || "",
+      (_c = r.survey) == null ? void 0 : _c.motivation,
+      (_d = r.survey) == null ? void 0 : _d.immersion,
+      (_e = r.survey) == null ? void 0 : _e.enjoyment,
+      (_f = r.survey) == null ? void 0 : _f.intention,
+      (_g = r.survey) == null ? void 0 : _g.growth,
+      (_h = r.survey) == null ? void 0 : _h.rpe
     ].map(q).join(",");
   });
   download("shadow-runner_".concat(settings.pid || "data", ".csv"), "\uFEFF" + [cols.join(","), ...rows].join("\n"), "text/csv");
@@ -1929,7 +2294,7 @@ function spawnPacer(pace, t, d, quiet) {
   S.pacer = { pace, t0: t, d0: d, passed: false };
   S.pacers.push({ pace, t0: Math.round(t), passT: null });
   const m = Math.floor(pace / 60), sec = pace % 60;
-  if (!quiet) say("페이스메이커 ".concat(m, "분").concat(sec ? " " + sec + "초" : "", " 페이스가 함께 달립니다."));
+  if (!quiet) coach("pacerOn", { pace }, 2);
 }
 function routePosAtDist(d) {
   var _a;
@@ -1990,7 +2355,7 @@ function clearExtras() {
   W3.ex.clear();
 }
 function buildTread(wd) {
-  const g = new THREE.Group(), straight = [{ x: 0, z: 40 }, { x: 0, z: -300 }];
+  const g = new THREE.Group(), straight = Array.from({ length: 86 }, (_, i) => ({ x: 0, z: 40 - i * 4 }));
   g.add(new THREE.Mesh(ribbonGeo([straight], 7.6, 0.02), flatMat(16776439)), new THREE.Mesh(ribbonGeo([straight], 7, 0.04), flatMat(4605004)));
   const nd = 70, dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.01, 2.2), new THREE.MeshBasicMaterial({ color: 16637135 }), nd * 2);
   g.add(dash);
@@ -2474,6 +2839,55 @@ $("wExit").onclick = () => {
   renderHome();
 };
 window.addEventListener("hashchange", applyScreenMode);
+$("vPack").innerHTML = Object.entries(PACKS).map(([k, v]) => '<option value="'.concat(k, '">').concat(esc(v.label), "</option>")).join("");
+$("cadTarget").insertAdjacentHTML("beforeend", [150, 155, 160, 165, 170, 175, 180, 185, 190].map((v) => '<option value="'.concat(v, '">').concat(v, " spm</option>")).join(""));
+function renderVoiceInfo() {
+  $("vPack").value = settings.vPack;
+  $("vGender").value = settings.vGender;
+  $("vEngine").value = settings.vEngine;
+  $("vRate").value = settings.vRate;
+  $("vRateVal").textContent = "×" + (+settings.vRate).toFixed(2);
+  $("cadCoach").checked = settings.cadCoach;
+  $("cadTarget").value = settings.cadTarget;
+  const P = pack(), pv = pickVoice(P.lang, wantGender()), msg = [];
+  if (settings.vEngine === "claude") msg.push(Voice.cap && Voice.capOk ? "Claude 고품질 음성을 써요. 목소리 성별 선택은 휴대폰 기본 음성에만 적용돼요." : "이 화면에서는 Claude 음성을 쓸 수 없어 휴대폰 기본 음성으로 대신해요.");
+  if (pv.voice) msg.push("기기 음성: ".concat(pv.voice.name) + (pv.matched ? "" : " (원하는 성별 음성이 없어 높낮이로 비슷하게 맞춰요)"));
+  else msg.push("이 기기에서 쓸 수 있는 " + (P.lang === "en-US" ? "영어" : "한국어") + " 음성을 찾지 못했어요. 브라우저 기본 음성으로 읽어요.");
+  if (settings.vPack === "busan") msg.push("사투리는 대사로 표현하고, 억양은 기기 음성을 따라가요.");
+  $("vInfo").textContent = msg.join(" ");
+}
+["vPack", "vGender", "vEngine", "vRate", "cadCoach", "cadTarget"].forEach((id) => $(id).addEventListener(id === "vRate" ? "input" : "change", () => {
+  settings.vPack = $("vPack").value;
+  settings.vGender = $("vGender").value;
+  settings.vEngine = $("vEngine").value;
+  settings.vRate = +$("vRate").value;
+  settings.cadCoach = $("cadCoach").checked;
+  settings.cadTarget = $("cadTarget").value;
+  persistSet();
+  renderVoiceInfo();
+}));
+$("vTest").onclick = () => {
+  Metro.unlock();
+  const evs = [["start", {}], ["behind", { gap: 23 }], ["closing", { gap: 8 }], ["overtake", {}], ["km", { km: 2, pace: 338 }], ["cadDrop", { cad: 158 }]], e = evs[Math.floor(Math.random() * evs.length)];
+  Voice.until = 0;
+  coach(e[0], e[1], 3);
+};
+$("mTest").onclick = () => {
+  if (Metro.on) {
+    Metro.stop();
+    $("mTest").textContent = "메트로놈 듣기";
+    return;
+  }
+  Metro.start(/^\d+$/.test(settings.cadTarget) ? +settings.cadTarget : 170);
+  $("mTest").textContent = "메트로놈 끄기";
+  setTimeout(() => {
+    if (!S) {
+      Metro.stop();
+      $("mTest").textContent = "메트로놈 듣기";
+    }
+  }, 6e3);
+};
+renderVoiceInfo();
 bindSettings();
 renderHome();
 applyScreenMode();
