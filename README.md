@@ -32,6 +32,8 @@
 | `notes/update-notes.html` | 팀 공유용 업데이트 노트 |
 
 ## 아이디어를 직접 반영하려면
+팀원 가이드: **[CONTRIBUTING.md](CONTRIBUTING.md)** (GitHub 계정 등록 → 웹 Claude 또는 내 PC로 수정 → Pull Request)
+
 1. 저장소를 내려받고 준비합니다 (Node.js, Python 3 필요).
    ```bash
    git clone https://github.com/phillipmin/shadow-runner.git
