@@ -4,6 +4,8 @@
 (Sports AI & Big Data 연구 제안 기반 시제품)
 
 ## 바로 열기
+**현재 버전: v11.0** · 두 주소 모두 업데이트 때마다 최신 버전으로 함께 갱신됩니다.
+
 | 주소 | 특징 |
 |---|---|
 | **GitHub Pages** — https://phillipmin.github.io/shadow-runner/ | 누구나 접속. https라 **실제 GPS** 사용 가능. 멀티플레이는 동작하지 않음 |

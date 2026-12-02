@@ -12,6 +12,10 @@
 - main에 직접 올리지 않는다. `idea/<내용>` 브랜치에 커밋하고 Pull Request를 연다 (자세한 순서는 CONTRIBUTING.md).
 - 버전 번호는 PR에서는 임시이며, 합칠 때 저장소 주인이 확정한다. 충돌 시 최신 main을 받아 해결한다.
 
+## 업데이트할 때마다 꼭 (사용자 요청)
+- README "바로 열기"의 두 링크가 항상 최신 버전을 보여주게 한다: ① main에 push → GitHub Pages(https://phillipmin.github.io/shadow-runner/) 자동 반영, ② claude.ai 링크(https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw)에 `app.html` + `voices/*`를 다시 게시.
+- README의 "현재 버전" 표시도 새 버전 번호로 바꾼다. 둘 중 하나라도 못 올렸으면 사용자에게 그 사실을 알린다.
+
 ## 저장소 주인만
 - PR을 합친 뒤 버전 번호를 확정하고, 필요하면 GitHub Releases에서 `v<버전>` 태그를 만든다.
 - claude.ai 링크(https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw)에는 `app.html`을 게시하고(음성 팩 `voices/*.mp3·json`도 files로 함께), 게시 label을 `v<버전>`으로 단다.
