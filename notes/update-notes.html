@@ -1,7 +1,7 @@
 <title>Shadow Runner 업데이트 노트</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-  /* 단일 칼럼 문서. 구형 Safari에서도 열리도록 기본 CSS만 사용 (grid·inset·container 단위 없음) */
+  /* 단일 칼럼 문서. 구형 Safari에서도 열리도록 기본 CSS만 사용 */
   :root{--bg:#F6F2EC;--paper:#FFFDF9;--ink:#1E1D22;--muted:#6E6862;--line:#E2DBD0;--accent:#E14A26;--accent-soft:#FBE3D9}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17161A;--paper:#201F24;--ink:#EFEAE3;--muted:#A69F97;--line:#35333A;--accent:#FF7A55;--accent-soft:#3A2620;color-scheme:dark}}
   :root[data-theme="dark"]{--bg:#17161A;--paper:#201F24;--ink:#EFEAE3;--muted:#A69F97;--line:#35333A;--accent:#FF7A55;--accent-soft:#3A2620;color-scheme:dark}
@@ -13,7 +13,8 @@
   h2{font-size:19px;margin:36px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
   .meta{color:var(--muted);font-size:14px;margin:0 0 18px}
   .cta{display:block;background:var(--accent);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:14px 18px;margin:18px 0 6px;text-align:center}
-  .url{font-size:13px;color:var(--muted);word-break:break-all;margin:0}
+  .cta.alt{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+  .url{font-size:13px;color:var(--muted);word-break:break-all;margin:0 0 10px}
   ol,ul{padding-left:22px;margin:8px 0}
   li{margin:4px 0}
   .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0}
@@ -23,63 +24,62 @@
   td.v{font-weight:800;white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
   .note{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;margin:12px 0;font-size:15px}
   a{color:var(--accent)}
-  code{font-family:ui-monospace,Menlo,monospace;font-size:14px}
 </style>
 
 <div class="wrap">
   <p class="eyebrow">Shadow Runner · 업데이트 노트</p>
-  <h1>오늘 업데이트: v6.0 ~ v9.0</h1>
-  <p class="meta">2026-11-25 · 최신 버전 v9.0</p>
+  <h1>최신 버전 v15.0</h1>
+  <p class="meta">2026-12-03 · v10.0 ~ v15.0 변경 사항</p>
 
-  <p>최신 버전은 v9.0입니다. 오늘은 고정 3인칭 레이스 화면, 페이스메이커, 같은 코스 러너와의 멀티플레이, 사람형 러너 모델을 넣었습니다. 구형 Mac·Safari에서도 열리도록 호환성도 맞췄습니다.</p>
+  <p>Shadow Runner가 진짜 앱이 됐습니다. Google로 로그인해 기록을 계정에 저장하고, 친구를 추가해 서로의 기록과 같이 달리고, 실시간 레이스 방에서 각자 동네에서 동시에 달릴 수 있어요. 코치 음성도 자연스러운 AI 음성으로 바뀌었습니다.</p>
 
-  <a class="cta" href="https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw" target="_blank" rel="noopener">Shadow Runner 앱 열기</a>
+  <a class="cta" href="https://phillipmin.github.io/shadow-runner/" target="_blank" rel="noopener">Shadow Runner 앱 열기 (로그인·멀티플레이)</a>
+  <p class="url">https://phillipmin.github.io/shadow-runner/</p>
+  <a class="cta alt" href="https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw" target="_blank" rel="noopener">데모 버전 (claude.ai · 가상 위치)</a>
   <p class="url">https://claude.ai/artifact/S3pbrasKRbTjh8DFMb6uQw</p>
 
-  <h2>바로 써보기</h2>
+  <h2>처음 시작하기</h2>
   <ol>
-    <li>위 링크를 휴대폰이나 PC 브라우저로 엽니다.</li>
-    <li>첫 화면의 <b>데모 Shadow로 체험하기</b>를 누릅니다. 1km 가상 코스에 '어제의 나' 기록이 만들어집니다.</li>
-    <li><b>출발</b>을 누르면 가상 위치(10배속)로 레이스가 시작됩니다. 이 링크에서는 실제 GPS를 쓸 수 없습니다.</li>
-    <li>레이스 중 상단 <b>2D 지도</b> 버튼으로 지도 화면을, 홈의 <b>스마트워치 화면 미리보기</b>로 워치 화면을 볼 수 있습니다.</li>
-    <li>설정 → 내 러너에서 프로필 사진과 닉네임을 정하면 3D 화면에서 내 캐릭터 위에 표시됩니다.</li>
+    <li>위 <b>앱 열기</b>를 휴대폰으로 열고 <b>Google 계정으로 로그인</b>을 누릅니다.</li>
+    <li>홈 화면에 설치하면 앱처럼 쓸 수 있어요. 아이폰은 Safari 공유 버튼 → <b>홈 화면에 추가</b>.</li>
+    <li><b>친구</b> 탭에서 내 친구 코드를 확인하고 <b>초대 링크 보내기</b>로 팀원을 추가합니다. 상대가 수락하면 친구가 돼요.</li>
+    <li><b>달리기</b> 탭에서 목표 거리(1·3·5·10km·하프)를 고르고, 함께 달릴 Shadow(어제의 나)와 친구 아바타를 고른 뒤 <b>출발</b>.</li>
+    <li>실제로 달릴 때는 설정에서 <b>GPS 시뮬레이션</b>이 꺼져 있는지 확인하고, 화면은 켜 둔 채로 달려 주세요.</li>
   </ol>
 
-  <h2>오늘 바뀐 것</h2>
+  <h2>실시간 레이스 하는 법</h2>
+  <ol>
+    <li>달리기 탭 → 실시간 레이스 → <b>방 만들기</b> → <b>친구 초대하기</b>로 카톡에 링크 보내기</li>
+    <li>모두 링크를 열고 <b>준비 완료</b> (소리·위치 허용)</li>
+    <li>방장이 <b>모두 출발</b> → 8초 카운트다운 → 각자 동네에서 동시에 출발</li>
+    <li>달리는 동안 친구들이 LIVE 아바타로 보이고, 끝나면 순위표가 나와요</li>
+  </ol>
+
+  <h2>버전별 변경</h2>
   <div class="tbl"><table>
-    <thead><tr><th>버전</th><th>바뀐 점</th><th>왜</th></tr></thead>
+    <thead><tr><th>버전</th><th>바뀐 점</th></tr></thead>
     <tbody>
-      <tr><td class="v">v9.0</td><td>구형 Mac·Safari(Safari 11.1 이상) 호환: 최신 문법을 구형 문법으로 변환, 빠진 기능 보완, 워치 화면 단위 변경</td><td>팀원마다 다른 브라우저 환경에서도 열리도록</td></tr>
-      <tr><td class="v">v8.0</td><td>나무가 튀거나 길이 앞뒤로 출렁이던 배경 끊김 수정</td><td>달리는 느낌이 끊기지 않게</td></tr>
-      <tr><td class="v">v7.0</td><td>곧은 길(차선 방식), 사람형 러너 모델과 실제에 가까운 달리기 동작, 내 캐릭터 위 닉네임, 페이스메이커 7'50"~3'00"/km</td><td>초보 러너도 쓸 수 있는 페이스, 더 생동감 있는 화면</td></tr>
-      <tr><td class="v">v6.0</td><td>내 등 뒤에 고정된 러너 게임식 3인칭, 프로필 사진, 페이스메이커(Shadow 추월 후 등장, 추월할 때마다 10초씩 빨라짐), 같은 코스 러너와 기록 공유·실시간 함께 달리기</td><td>과거의 나를 추월한 뒤에도 동기가 이어지도록 (피드백 반영)</td></tr>
+      <tr><td class="v">v15.0</td><td>실시간 레이스 방(초대·준비·카운트다운·LIVE 아바타·순위표), 홈 화면 설치, 인터넷 없이 열기, 화면이 다시 켜지면 화면 켜짐 유지 재요청</td></tr>
+      <tr><td class="v">v14.0</td><td>친구 추가(친구 코드·초대 링크·수락), 친구 기록을 아바타로 불러와 같이 달리기, 기록별 "친구에게 숨기기"</td></tr>
+      <tr><td class="v">v13.0</td><td>Google 로그인, 기록 클라우드 저장(기기 바꿔도 유지), 코스 이름 대신 목표 거리로 시작, 어디서 달리든 과거 기록이 Shadow</td></tr>
+      <tr><td class="v">v12.1</td><td>경상도 친구(남성) 대사를 진한 사투리 억양 AI 음성으로</td></tr>
+      <tr><td class="v">v12.0</td><td>실제 경상도 친구 말투로 사투리 대사 재작성, 다른 말투 대사 다듬기</td></tr>
+      <tr><td class="v">v11.0</td><td>자연스러운 AI 음성(Google 고품질), 말투 5종 × 여성·남성</td></tr>
+      <tr><td class="v">v10.0</td><td>음성 코치(찐친·다정한 코치·열혈 코치·경상도·영어), 동기부여·유머 대사, 케이던스 측정과 메트로놈</td></tr>
     </tbody>
   </table></div>
-  <p>이전 버전(v1.0 기본 앱, v2.0 2D 지도, v3.0 3D 화면, v4.0·v5.0 스마트워치 화면)의 기능은 그대로 포함되어 있습니다.</p>
+  <p>이전 기능(3D 레이스, 2D 지도, 스마트워치 화면, 페이스메이커, 연구용 설문·CSV)은 그대로 포함되어 있습니다.</p>
 
-  <h2>멀티플레이를 쓰려면</h2>
-  <p>같은 코스 이름을 고른 러너끼리 서로의 아바타가 보입니다. 혼자서는 데모 코스의 '데모 러너(가상)'로 화면만 미리 볼 수 있습니다.</p>
+  <h2>개인정보</h2>
   <ul>
-    <li><b>로그인 필요:</b> 기록 공유와 실시간 함께 달리기는 claude.ai에 로그인한 상태에서만 동작합니다.</li>
-    <li><b>공유하려면 참여(Contributor) 권한:</b> 보기 권한만 있으면 다른 사람 기록을 보는 것만 가능합니다. 필요하면 링크 주인에게 요청해주세요.</li>
-    <li><b>실시간은 초대된 계정만:</b> 공개 링크로 들어온 외부 사용자는 실시간 방에 들어올 수 없습니다.</li>
-    <li><b>위치 공유 주의:</b> 공유한 기록과 실시간 모드에는 실제 이동 경로가 포함됩니다. 프로필 사진은 전송되지 않습니다.</li>
+    <li>달린 경로(위치)는 내 계정에만 저장되고 친구에게도 보이지 않아요.</li>
+    <li>친구에게는 시간별 거리·페이스, 닉네임, 프로필 사진만 공유돼요. 기록마다 숨길 수 있어요.</li>
+    <li>친구가 아닌 사람은 서버 보안 규칙상 내 기록을 볼 수 없어요.</li>
   </ul>
 
-  <h2>그래도 열리지 않으면</h2>
-  <div class="note">앱은 Safari 11.1 이상에서 열리도록 맞췄습니다. 다만 claude.ai 사이트 자체가 지원하지 않는 아주 오래된 브라우저라면 링크가 열리지 않을 수 있습니다. 이때는 Safari를 업데이트하거나 Chrome·Edge로 열어주세요. 앱 파일(<code>versions/v9.0/index.html</code>)을 GitHub Pages 같은 일반 웹 주소에 올리면 claude.ai 없이도 열 수 있습니다.</div>
+  <h2>알려진 한계</h2>
+  <div class="note">웹앱이라 화면이 꺼지면 GPS가 멈출 수 있어요. 다시 켜면 이어서 계산하지만, 꺼져 있던 구간은 직선 거리로 계산됩니다. 화면을 켠 채로 달리는 걸 권장하며, 완전한 해결은 네이티브 앱에서 가능합니다. 경상도 여성 목소리의 사투리 억양은 다음 업데이트에서 적용됩니다.</div>
 
-  <h2>알려진 한계와 다음 과제</h2>
-  <div class="tbl"><table>
-    <thead><tr><th>한계</th><th>다음 과제</th></tr></thead>
-    <tbody>
-      <tr><td>claude.ai 링크에서는 실제 GPS와 지도 도로가 나오지 않음 (시뮬레이션만)</td><td>https 주소에 올린 버전으로 야외 테스트</td></tr>
-      <tr><td>웹앱이라 화면이 꺼지면 기록이 멈춤</td><td>네이티브 앱 (백그라운드 GPS, 심박)</td></tr>
-      <tr><td>애플워치에서는 실행 불가, 갤럭시·픽셀 워치는 브라우저로만</td><td>watchOS · Wear OS 네이티브 앱</td></tr>
-      <tr><td>코스를 이름으로만 매칭</td><td>출발점·경로 유사도로 자동 매칭</td></tr>
-      <tr><td>위치 공유 보호가 확인창뿐</td><td>출발·도착 200m 숨기기, 친구에게만 공개</td></tr>
-      <tr><td>멀티플레이가 이 링크의 권한에 의존</td><td>자체 서버 (계정, 실시간 채널)</td></tr>
-    </tbody>
-  </table></div>
-  <p>동기 효과 검증(A 일반 vs B Shadow, 30명 교차 설계)은 앱의 운동 후 설문과 CSV 내보내기로 바로 진행할 수 있습니다.</p>
+  <h2>함께 고치기</h2>
+  <p>아이디어가 있으면 <a href="https://github.com/phillipmin/shadow-runner/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">팀원 가이드</a>를 보고 Pull Request를 올리거나, GitHub Issues에 남겨 주세요.</p>
 </div>
