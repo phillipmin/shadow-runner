@@ -53,7 +53,7 @@ if src == 'index.html':
     shutil.copy(os.path.join(out, 'index.html'), 'docs/index.html')
     open('docs/.nojekyll', 'w').close()
     # 홈 화면 설치(PWA): 앱 정보·아이콘·서비스 워커(버전마다 저장본 갱신)
-    for f in ('manifest.webmanifest',):
+    for f in ('manifest.webmanifest', 'privacy.html'):
         shutil.copy(f, os.path.join('docs', f))
     if os.path.isdir('icons'):
         shutil.copytree('icons', 'docs/icons', dirs_exist_ok=True)

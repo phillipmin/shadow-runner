@@ -1,5 +1,5 @@
 // Shadow Runner 서비스 워커: 앱을 기기에 저장해 인터넷 없이도 열리게 함 (build.py가 버전을 채워 docs/로 복사)
-const CACHE = 'shadow-runner-15.0';
+const CACHE = 'shadow-runner-15.1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const CDN = /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//;
 

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Shadow Runner — Firestore 보안 규칙 (v15.0)
+// Shadow Runner — Firestore 보안 규칙 (v15.1)
 // 붙여 넣는 곳: Firebase 콘솔 → Firestore Database → 규칙 탭 → 전체 교체 → 게시
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,6 +14,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid']);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;   // 계정 삭제 때 내 코드 지우기
     }
 
     match /users/{uid} {
@@ -21,7 +22,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['nick', 'color', 'photo', 'friendCode', 'createdAt', 'updatedAt'])
-        && request.resource.data.nick is string && request.resource.data.nick.size() <= 12;
+        && request.resource.data.nick is string && request.resource.data.nick.size() <= 12
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 500))
+        && (!('color' in request.resource.data) || (request.resource.data.color is string && request.resource.data.color.size() <= 9));
       allow delete: if signedIn() && request.auth.uid == uid;
 
       // 내 러닝 기록(경로 포함): 본인만
@@ -34,13 +37,19 @@ service cloud.firestore {
       // 친구에게 공유하는 기록(시간별 거리만, 위치 없음): 본인과 친구만 보기, 쓰기는 본인만
       match /shared/{runId} {
         allow read: if signedIn() && (request.auth.uid == uid || isFriend(uid));
-        allow write: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['start', 'dist', 'dur', 's'])
+          && request.resource.data.dist is number && request.resource.data.dur is number
+          && request.resource.data.s is string && request.resource.data.s.size() < 100000;
+        allow delete: if signedIn() && request.auth.uid == uid;
       }
 
       // 받은 친구 요청: 보낸 사람은 자기 이름으로만 요청 생성, 받은 사람·보낸 사람만 보기/삭제
       match /requests/{fromUid} {
         allow create: if signedIn() && request.auth.uid == fromUid && fromUid != uid
-          && request.resource.data.keys().hasOnly(['nick', 'photo', 'at']);
+          && request.resource.data.keys().hasOnly(['nick', 'photo', 'at'])
+          && request.resource.data.nick is string && request.resource.data.nick.size() <= 12
+          && request.resource.data.photo is string && request.resource.data.photo.size() <= 500;
         allow read, delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fromUid);
       }
 
@@ -58,17 +67,22 @@ service cloud.firestore {
     match /rooms/{rid} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.host == request.auth.uid
-        && request.resource.data.keys().hasOnly(['host', 'target', 'state', 'startAt', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['host', 'target', 'state', 'startAt', 'createdAt'])
+        && request.resource.data.target is number && request.resource.data.target >= 100 && request.resource.data.target <= 100000
+        && request.resource.data.state == 'lobby';
       allow update: if signedIn() && resource.data.host == request.auth.uid
         && request.resource.data.host == resource.data.host
-        && request.resource.data.keys().hasOnly(['host', 'target', 'state', 'startAt', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['host', 'target', 'state', 'startAt', 'createdAt'])
+        && request.resource.data.state in ['lobby', 'countdown'];
       allow delete: if signedIn() && resource.data.host == request.auth.uid;
 
       // 참가자: 각자 자기 진행 상황(거리·속도)만 씀. 위치는 없음
       match /members/{uid} {
         allow read: if signedIn();
         allow create, update: if signedIn() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['nick', 'color', 'photo', 'ready', 'dist', 't', 'speed', 'at', 'fin', 'finT', 'clock']);
+          && request.resource.data.keys().hasOnly(['nick', 'color', 'photo', 'ready', 'dist', 't', 'speed', 'at', 'fin', 'finT', 'clock'])
+          && (!('nick' in request.resource.data) || (request.resource.data.nick is string && request.resource.data.nick.size() <= 12))
+          && (!('dist' in request.resource.data) || (request.resource.data.dist is number && request.resource.data.dist <= 100000));
         allow delete: if signedIn() && request.auth.uid == uid;
       }
     }
