@@ -170,18 +170,26 @@
   #run.view3d>.coachsub+.stats{margin-top:0}
   .vrow{display:flex;gap:8px;margin-top:12px}.vrow button{flex:1;padding:12px 8px;font-size:14px}
   @media (prefers-reduced-motion:reduce){.pline.cad.metro::before{animation:none}}
+  .frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .frow:first-child{border-top:none}
+  .frow img,.frow .ph{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--line);flex:0 0 40px}
+  .frow .nm{flex:1;min-width:0}.frow .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .frow button{width:auto;padding:8px 12px;font-size:13px}
+  .fcode{font-size:28px;font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+  .pick{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-weight:600}.pick input{width:auto}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v13.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v14.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
   <button data-tab="home" class="on">달리기</button>
   <button data-tab="history">기록</button>
+  <button data-tab="friends">친구<span class="tag" id="reqBadge" hidden></span></button>
   <button data-tab="settings">설정·연구</button>
 </nav>
 
@@ -214,6 +222,12 @@
     <p class="small" id="shadowHint"></p>
   </div>
 
+  <div class="card" id="friendPick" hidden>
+    <div style="font-weight:800">친구 아바타와 함께 달리기</div>
+    <div class="small" style="margin-top:4px">최대 4명까지 골라요. 친구가 그 기록 그대로 옆 차선에서 달려요.</div>
+    <div id="friendPickList"></div>
+  </div>
+
   <label for="pacerSel">페이스메이커</label>
   <select id="pacerSel"></select>
   <p class="small" id="pacerHint"></p>
@@ -238,6 +252,13 @@
 <section id="tab-history" class="hidden">
   <h2>러닝 기록</h2>
   <div id="historyList"></div>
+</section>
+
+<!-- FRIENDS -->
+<section id="tab-friends" class="hidden">
+  <h2>친구</h2>
+  <p class="sub">친구가 된 사람끼리 서로의 기록을 아바타로 불러와 같이 달릴 수 있어요. 공유되는 건 시간별 거리·페이스뿐이고, 위치(경로)는 공유되지 않아요.</p>
+  <div id="friendsBody"></div>
 </section>
 
 <!-- SETTINGS -->
@@ -526,9 +547,10 @@ function distAt(samples, t) {
   return a.d + (b.d - a.d) * (t - a.t) / (b.t - a.t || 1);
 }
 function showTab(name) {
-  ["home", "history", "settings", "summary"].forEach((n) => $("tab-" + n).classList.toggle("hidden", n !== name));
+  ["home", "history", "friends", "settings", "summary"].forEach((n) => $("tab-" + n).classList.toggle("hidden", n !== name));
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   if (name === "history") renderHistory();
+  if (name === "friends") renderFriends();
   if (name === "home") renderHome();
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
@@ -551,6 +573,7 @@ function renderHome() {
   $("ghostsOn").checked = !!settings.ghosts;
   $("liveOn").checked = !!settings.live;
   renderMP();
+  if (typeof renderFriendPick === "function") renderFriendPick();
   $("demoCard").classList.toggle("hidden", runs.some((r) => r.course === "데모 코스"));
   $("simNote").textContent = settings.simOn ? "⚠ GPS 시뮬레이션 모드 (설정에서 끌 수 있어요)" : "";
 }
@@ -1961,6 +1984,7 @@ async function startRun() {
     others = Object.values(best).slice(0, 4);
     if (shadow && shadow.demo) others.push(demoGhost());
   }
+  for (const f of pickedFriendRuns()) others.push(f);
   S = {
     id: "r" + Date.now().toString(36),
     course,
@@ -2320,7 +2344,7 @@ function renderHistory() {
   const list = runs.slice().sort((a, b) => b.start - a.start);
   $("historyList").innerHTML = list.length ? list.map((r) => {
     var _a;
-    return '<div class="card"><div class="list-item"><div>\n      <div style="font-weight:800">'.concat(esc(r.course), ' <span class="tag ').concat(r.cond === "A" ? "a" : "", '">').concat(r.cond === "A" ? "A 일반" : "B Shadow", "</span>").concat(r.sim ? '<span class="tag a">SIM</span>' : "").concat(r.survey && !r.survey.partial ? "" : '<span class="tag a">'.concat(r.survey ? "워치 설문만 응답" : "설문 미응답", "</span>"), '</div>\n      <div class="meta">').concat(fmtDate(r.start), " · ").concat((r.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(r.dur), " · ").concat(fmtPace(r.dur / (r.dist / 1e3 || 1))).concat(r.finalGap != null ? " · vs Shadow ".concat(r.finalGap >= 0 ? "+" : "").concat(r.finalGap, "m") : "", "</div></div>\n      <div>").concat(r.survey && !r.survey.partial ? "" : '<button class="x" data-survey="'.concat(r.id, '">설문</button>')).concat(MP.db && ((_a = r.track) == null ? void 0 : _a.length) > 1 ? isShared(r.id) ? '<button class="x" data-unshare="'.concat(r.id, '">공유 취소</button>') : '<button class="x" data-share="'.concat(r.id, '">공유</button>') : "", '<button class="x" data-del="').concat(r.id, '">삭제</button></div></div></div>');
+    return '<div class="card"><div class="list-item"><div>\n      <div style="font-weight:800">'.concat(esc(r.course), ' <span class="tag ').concat(r.cond === "A" ? "a" : "", '">').concat(r.cond === "A" ? "A 일반" : "B Shadow", "</span>").concat(r.sim ? '<span class="tag a">SIM</span>' : "").concat(r.survey && !r.survey.partial ? "" : '<span class="tag a">'.concat(r.survey ? "워치 설문만 응답" : "설문 미응답", "</span>"), '</div>\n      <div class="meta">').concat(fmtDate(r.start), " · ").concat((r.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(r.dur), " · ").concat(fmtPace(r.dur / (r.dist / 1e3 || 1))).concat(r.finalGap != null ? " · vs Shadow ".concat(r.finalGap >= 0 ? "+" : "").concat(r.finalGap, "m") : "", "</div></div>\n      <div>").concat(r.survey && !r.survey.partial ? "" : '<button class="x" data-survey="'.concat(r.id, '">설문</button>')).concat(MP.db && ((_a = r.track) == null ? void 0 : _a.length) > 1 ? isShared(r.id) ? '<button class="x" data-unshare="'.concat(r.id, '">공유 취소</button>') : '<button class="x" data-share="'.concat(r.id, '">공유</button>') : "").concat(Cloud.user && !r.demo && !r.sim ? '<button class="x" data-hide="'.concat(r.id, '">').concat(r.hideFriends ? "친구에게 보이기" : "친구에게 숨기기", "</button>") : "", '<button class="x" data-del="').concat(r.id, '">삭제</button></div></div></div>');
   }).join("") : '<p class="sub">아직 기록이 없습니다. 첫 러닝을 시작해보세요!</p>';
   $("historyList").querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
     if (await ask("이 기록을 삭제할까요? 되돌릴 수 없습니다.", { yes: "삭제", no: "취소" })) {
@@ -2332,6 +2356,14 @@ function renderHistory() {
   });
   $("historyList").querySelectorAll("[data-share]").forEach((b) => b.onclick = () => shareRun(runs.find((r) => r.id === b.dataset.share)));
   $("historyList").querySelectorAll("[data-unshare]").forEach((b) => b.onclick = () => unshareRun(b.dataset.unshare));
+  $("historyList").querySelectorAll("[data-hide]").forEach((b) => b.onclick = () => {
+    const x = runs.find((r) => r.id === b.dataset.hide);
+    if (!x) return;
+    x.hideFriends = !x.hideFriends;
+    persistRuns();
+    Cloud.saveRun(x);
+    renderHistory();
+  });
   $("historyList").querySelectorAll("[data-survey]").forEach((b) => b.onclick = () => openSummary(runs.find((r) => r.id === b.dataset.survey)));
 }
 let dlCap;
@@ -2502,9 +2534,16 @@ function getExtras(te) {
     out.push({ dist: d, key: "pacer", kind: "pacer", label: "PACER ".concat(fmtPace(S.pacer.pace)), color: "#3B82C4", lat: a == null ? void 0 : a.lat, lon: a == null ? void 0 : a.lon, lat2: b == null ? void 0 : b.lat, lon2: b == null ? void 0 : b.lon, speed: 1e3 / S.pacer.pace });
   }
   for (const g of S.others || []) {
-    if (!(((_a = g.track) == null ? void 0 : _a.length) > 1)) continue;
-    const a = posAt(g.track, te), b = posAt(g.track, te + 2);
-    out.push({ dist: distAt(g.samples, te), key: "g" + g.key, kind: "ghost", label: g.nick, color: g.color, lat: a.lat, lon: a.lon, lat2: b.lat, lon2: b.lon, speed: te < g.dur ? (distAt(g.samples, te + 2) - distAt(g.samples, te)) / 2 : 0 });
+    const gd = distAt(g.samples, te);
+    let a, b;
+    if (((_a = g.track) == null ? void 0 : _a.length) > 1) {
+      a = posAt(g.track, te);
+      b = posAt(g.track, te + 2);
+    } else {
+      a = routePosAtDist(gd);
+      b = routePosAtDist(gd + 3);
+    }
+    out.push({ dist: gd, key: "g" + g.key, kind: g.friend ? "friend" : "ghost", label: g.nick, color: g.color, lat: a == null ? void 0 : a.lat, lon: a == null ? void 0 : a.lon, lat2: b == null ? void 0 : b.lat, lon2: b == null ? void 0 : b.lon, speed: te < g.dur ? (distAt(g.samples, te + 2) - distAt(g.samples, te)) / 2 : 0 });
   }
   for (const p of MP.livePeers()) out.push({ dist: p.dist, key: "p" + p.peer, kind: "live", label: p.nick + " · LIVE", color: p.color, lat: p.lat, lon: p.lon, h: p.h, speed: p.speed });
   return out;
@@ -2895,6 +2934,7 @@ const Cloud = {
     });
   },
   async signOut() {
+    Friends.stop();
     try {
       await this.auth.signOut();
     } catch (e) {
@@ -2906,7 +2946,13 @@ const Cloud = {
   async onLogin(u) {
     try {
       const ref = this.me(), snap = await ref.get(), now = Date.now();
-      if (!snap.exists) await ref.set({ nick: (settings.nick || u.displayName || "러너").slice(0, 12), color: settings.color || "#F5532D", createdAt: now, updatedAt: now });
+      const photo = /^https:\/\//.test(u.photoURL || "") ? u.photoURL : "";
+      if (!settings.nick && u.displayName) {
+        settings.nick = u.displayName.slice(0, 12);
+        persistSet();
+        bindSettings();
+      }
+      if (!snap.exists) await ref.set({ nick: (settings.nick || u.displayName || "러너").slice(0, 12), color: settings.color || "#F5532D", photo, createdAt: now, updatedAt: now });
       else {
         const d = snap.data();
         if (d.nick && !settings.nick) {
@@ -2914,7 +2960,12 @@ const Cloud = {
           persistSet();
           bindSettings();
         }
+        this.code = d.friendCode || null;
+        if (photo && d.photo !== photo) ref.set({ photo, updatedAt: now }, { merge: true }).catch(() => {
+        });
       }
+      await this.ensureCode();
+      Friends.start();
       const qs = await ref.collection("runs").get(), have = new Set(runs.map((x) => x.id)), cloudIds = /* @__PURE__ */ new Set();
       let got = 0, up = 0;
       qs.forEach((doc) => {
@@ -2950,6 +3001,7 @@ const Cloud = {
   },
   saveRun(r) {
     if (!this.user || !r || r.demo || r.sim) return Promise.resolve();
+    Friends.publish(r);
     const body = { start: r.start, dist: r.dist, dur: r.dur, cond: r.cond || "B", target: r.target || 0, updatedAt: Date.now(), data: JSON.stringify(r) };
     if (body.data.length > 9e5) body.data = JSON.stringify(runForCloud(r));
     return this.me().collection("runs").doc(r.id).set(body).then(() => {
@@ -2958,8 +3010,28 @@ const Cloud = {
     }).catch((e) => console.warn("save", e));
   },
   deleteRun(id) {
-    if (this.user) this.me().collection("runs").doc(id).delete().catch(() => {
-    });
+    if (this.user) {
+      this.me().collection("runs").doc(id).delete().catch(() => {
+      });
+      this.me().collection("shared").doc(id).delete().catch(() => {
+      });
+    }
+  },
+  async ensureCode() {
+    if (this.code) return this.code;
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let i = 0; i < 8; i++) {
+      let c = "";
+      for (let k = 0; k < 6; k++) c += A[Math.floor(Math.random() * A.length)];
+      try {
+        await this.db.collection("friendCodes").doc(c).set({ uid: this.user.uid });
+        await this.me().set({ friendCode: c, updatedAt: Date.now() }, { merge: true });
+        this.code = c;
+        return c;
+      } catch (e) {
+      }
+    }
+    return null;
   },
   saveProfile() {
     if (this.user) this.me().set({ nick: (settings.nick || "러너").slice(0, 12), color: settings.color, updatedAt: Date.now() }, { merge: true }).catch(() => {
@@ -2985,6 +3057,258 @@ function renderAccount() {
     if (await ask("로그아웃할까요? 이 기기에 저장된 기록은 그대로 남아요.", { yes: "로그아웃", no: "취소" })) Cloud.signOut();
   };
 }
+const Friends = {
+  list: [],
+  reqs: [],
+  runs: {},
+  unsub: [],
+  pendingCode: null,
+  db() {
+    return Cloud.db;
+  },
+  me() {
+    return Cloud.user.uid;
+  },
+  start() {
+    this.stop();
+    const db = this.db(), me = this.me();
+    this.unsub.push(db.collection("users").doc(me).collection("requests").onSnapshot((q) => {
+      const a = [];
+      q.forEach((d) => a.push(__spreadValues({ uid: d.id }, d.data())));
+      this.reqs = a;
+      this.render();
+    }, () => {
+    }));
+    this.unsub.push(db.collection("users").doc(me).collection("friends").onSnapshot(async (q) => {
+      const ids = [];
+      q.forEach((d) => ids.push(d.id));
+      await this.loadFriends(ids);
+    }, () => {
+    }));
+    this.tryPending();
+  },
+  stop() {
+    this.unsub.forEach((f) => {
+      try {
+        f();
+      } catch (e) {
+      }
+    });
+    this.unsub = [];
+    this.list = [];
+    this.reqs = [];
+    this.runs = {};
+  },
+  async profile(uid) {
+    try {
+      const d = await this.db().collection("users").doc(uid).get();
+      const v = d.exists ? d.data() : {};
+      return { uid, nick: String(v.nick || "러너").slice(0, 12), color: okColor(v.color), photo: /^https:\/\//.test(v.photo || "") ? v.photo : "" };
+    } catch (e) {
+      return { uid, nick: "러너", color: "#7E9A6E", photo: "" };
+    }
+  },
+  async loadFriends(ids) {
+    this.list = await Promise.all(ids.map((id) => this.profile(id)));
+    await Promise.all(this.list.map(async (f) => {
+      try {
+        const q = await this.db().collection("users").doc(f.uid).collection("shared").orderBy("start", "desc").limit(6).get();
+        const a = [];
+        q.forEach((d) => {
+          const v = d.data();
+          try {
+            const sm = JSON.parse(v.s).map((x) => ({ t: x[0], d: x[1] }));
+            if (sm.length > 1 && num(v.dist) && num(v.dur)) a.push({ id: d.id, start: v.start, dist: v.dist, dur: v.dur, samples: sm });
+          } catch (e) {
+          }
+        });
+        this.runs[f.uid] = a;
+      } catch (e) {
+        this.runs[f.uid] = [];
+      }
+    }));
+    this.render();
+  },
+  publish(r) {
+    if (!Cloud.user || r.demo || r.sim) return;
+    const ref = Cloud.me().collection("shared").doc(r.id);
+    if (r.hideFriends || !(r.samples && r.samples.length > 1)) {
+      ref.delete().catch(() => {
+      });
+      return;
+    }
+    const st = Math.max(1, Math.ceil(r.samples.length / 1500)), sm = r.samples.filter((_, i) => i % st === 0 || i === r.samples.length - 1).map((x) => [Math.round(x.t), Math.round(x.d)]);
+    ref.set({ start: r.start, dist: r.dist, dur: r.dur, s: JSON.stringify(sm) }).catch((e) => console.warn("share", e));
+  },
+  norm(c) {
+    return String(c || "").toUpperCase().replace(/^RUN-?/, "").replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  },
+  async send(code) {
+    code = this.norm(code);
+    if (code.length !== 6) {
+      notice("친구 코드는 6자리예요. 예: RUN-7K2QXM");
+      return;
+    }
+    if (code === Cloud.code) {
+      notice("내 코드예요. 친구의 코드를 입력해 주세요.");
+      return;
+    }
+    try {
+      const d = await this.db().collection("friendCodes").doc(code).get();
+      if (!d.exists) {
+        notice("이 코드를 가진 사람을 찾지 못했어요. 코드를 다시 확인해 주세요.");
+        return;
+      }
+      const uid = d.data().uid;
+      if (this.list.some((f) => f.uid === uid)) {
+        notice("이미 친구예요.");
+        return;
+      }
+      const inc = this.reqs.find((q) => q.uid === uid);
+      if (inc) {
+        await this.accept(inc);
+        return;
+      }
+      await this.db().collection("users").doc(uid).collection("requests").doc(this.me()).set({ nick: (settings.nick || "러너").slice(0, 12), photo: /^https:\/\//.test(Cloud.user.photoURL || "") ? Cloud.user.photoURL : "", at: Date.now() });
+      notice("친구 요청을 보냈어요. 상대가 수락하면 친구가 돼요.");
+    } catch (e) {
+      console.warn(e);
+      notice("요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+  },
+  async accept(q) {
+    const db = this.db(), me = this.me(), b = db.batch(), now = Date.now();
+    b.set(db.collection("users").doc(me).collection("friends").doc(q.uid), { since: now });
+    b.set(db.collection("users").doc(q.uid).collection("friends").doc(me), { since: now });
+    b.delete(db.collection("users").doc(me).collection("requests").doc(q.uid));
+    try {
+      await b.commit();
+      notice("".concat(q.nick || "러너", "님과 친구가 됐어요!"));
+    } catch (e) {
+      console.warn(e);
+      notice("수락하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+  },
+  decline(q) {
+    this.db().collection("users").doc(this.me()).collection("requests").doc(q.uid).delete().catch(() => {
+    });
+  },
+  async remove(f) {
+    if (!await ask("".concat(f.nick, "님을 친구에서 삭제할까요? 서로의 아바타가 더 이상 보이지 않아요."), { yes: "삭제", no: "취소" })) return;
+    const db = this.db(), me = this.me();
+    await Promise.all([db.collection("users").doc(me).collection("friends").doc(f.uid).delete(), db.collection("users").doc(f.uid).collection("friends").doc(me).delete()].map((x) => x.catch(() => {
+    })));
+  },
+  inviteLink() {
+    return PUBLIC_URL + "#add-" + (Cloud.code || "");
+  },
+  async share() {
+    const url = this.inviteLink(), text = "Shadow Runner에서 같이 달리자! 내 친구 코드: RUN-".concat(Cloud.code, "\n").concat(url);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Shadow Runner 친구 초대", text, url });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      notice("초대 메시지를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+    } catch (e) {
+      notice(text);
+    }
+  },
+  checkHash() {
+    const m = location.hash.match(/^#add-([A-Za-z0-9]{6})$/);
+    if (m) {
+      this.pendingCode = m[1].toUpperCase();
+      history.replaceState(null, "", location.pathname + location.search);
+      this.tryPending();
+    }
+  },
+  async tryPending() {
+    if (!this.pendingCode) return;
+    if (!Cloud.user) {
+      showTab("friends");
+      return;
+    }
+    const c = this.pendingCode;
+    this.pendingCode = null;
+    if (c === Cloud.code) return;
+    if (await ask("친구 코드 RUN-".concat(c, "로 친구 요청을 보낼까요?"), { yes: "요청 보내기", no: "취소" })) this.send(c);
+  },
+  render() {
+    const n = this.reqs.length, bd = $("reqBadge");
+    if (bd) {
+      bd.hidden = !n;
+      bd.textContent = n;
+    }
+    if (!$("tab-friends").classList.contains("hidden")) renderFriends();
+    if (!S && !$("tab-home").classList.contains("hidden")) renderFriendPick();
+  }
+};
+const avatarImg = (u, cls) => u.photo ? '<img src="'.concat(esc(u.photo), '" alt="" referrerpolicy="no-referrer"').concat(cls || "", ">") : '<div class="ph"></div>';
+function friendBest(uid) {
+  const tgt = (settings.target || 5) * 1e3, a = Friends.runs[uid] || [];
+  return a.find((x) => x.dist >= tgt * 0.8) || a[0] || null;
+}
+function renderFriendPick() {
+  const box = $("friendPick");
+  if (!box) return;
+  const fr = Friends.list.filter((f) => friendBest(f.uid));
+  box.hidden = !(Cloud.user && fr.length);
+  if (box.hidden) return;
+  const picks = new Set(settings.friendPicks || []);
+  $("friendPickList").innerHTML = fr.map((f) => {
+    const x = friendBest(f.uid), k = f.uid + ":" + x.id;
+    return '<label class="pick"><input type="checkbox" data-k="'.concat(esc(k), '"').concat(picks.has(k) ? " checked" : "", ">").concat(avatarImg(f, ' style="width:28px;height:28px;border-radius:50%"'), "<span>").concat(esc(f.nick), " · ").concat(fmtDate(x.start), " · ").concat((x.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(x.dur), "</span></label>");
+  }).join("");
+  $("friendPickList").querySelectorAll("input").forEach((c) => c.onchange = () => {
+    let a = [...$("friendPickList").querySelectorAll("input:checked")].map((x) => x.dataset.k);
+    if (a.length > 4) {
+      c.checked = false;
+      a = a.filter((k) => k !== c.dataset.k);
+      notice("친구 아바타는 최대 4명까지 고를 수 있어요.");
+    }
+    settings.friendPicks = a;
+    persistSet();
+  });
+}
+function pickedFriendRuns() {
+  if (!Cloud.user) return [];
+  const out = [];
+  for (const k of settings.friendPicks || []) {
+    const [uid, id] = k.split(":"), f = Friends.list.find((x2) => x2.uid === uid), x = f && (Friends.runs[uid] || []).find((y) => y.id === id);
+    if (x) out.push({ key: "f" + uid + id, uid, nick: f.nick, color: f.color, friend: true, samples: x.samples, dist: x.dist, dur: x.dur, track: [] });
+  }
+  return out.slice(0, 4);
+}
+function renderFriends() {
+  const el = $("friendsBody");
+  if (!el) return;
+  if (Cloud.status === "unavailable") {
+    el.innerHTML = '<div class="card small">친구 기능은 공개 앱에서 Google 로그인 후 쓸 수 있어요.<br>'.concat(PUBLIC_URL, "</div>");
+    return;
+  }
+  if (!Cloud.user) {
+    el.innerHTML = '<div class="card"><div style="font-weight:800">먼저 로그인해 주세요</div><div class="small" style="margin:4px 0 10px">Google 계정으로 로그인하면 친구 코드가 생겨요.</div><button class="secondary" id="fLogin">Google 계정으로 로그인</button></div>';
+    $("fLogin").onclick = () => Cloud.signIn();
+    return;
+  }
+  const reqs = Friends.reqs.map((q) => '<div class="frow">'.concat(avatarImg(q), '<div class="nm"><b>').concat(esc(String(q.nick || "러너").slice(0, 12)), '</b><span class="small">친구 요청</span></div><button class="primary" data-acc="').concat(esc(q.uid), '">수락</button><button class="ghost" data-dec="').concat(esc(q.uid), '">거절</button></div>')).join("");
+  const fl = Friends.list.map((f) => {
+    const x = (Friends.runs[f.uid] || [])[0];
+    return '<div class="frow">'.concat(avatarImg(f), '<div class="nm"><b>').concat(esc(f.nick), '</b><span class="small">').concat(x ? "최근 ".concat(fmtDate(x.start), " · ").concat((x.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(x.dur)) : "아직 공유된 기록 없음", '</span></div><button class="x" data-rm="').concat(esc(f.uid), '">삭제</button></div>');
+  }).join("");
+  el.innerHTML = '<div class="card"><div class="small">내 친구 코드</div><div class="fcode">RUN-'.concat(esc(Cloud.code || "……"), '</div>\n      <div class="row" style="margin-top:10px"><button class="secondary" id="fShare">초대 링크 보내기</button></div></div>\n    <div class="card"><label for="fCode" style="margin-top:0">친구 코드로 추가</label><div class="row"><input id="fCode" placeholder="RUN-XXXXXX" autocapitalize="characters" style="flex:2"><button class="primary" id="fSend">요청</button></div></div>\n    ').concat(reqs ? '<div class="card"><div style="font-weight:800">받은 요청</div>'.concat(reqs, "</div>") : "", '\n    <div class="card"><div style="font-weight:800">친구 ').concat(Friends.list.length, "명</div>").concat(fl || '<div class="small" style="margin-top:6px">아직 친구가 없어요. 내 코드나 초대 링크를 보내 보세요.</div>', "</div>");
+  $("fShare").onclick = () => Friends.share();
+  $("fSend").onclick = () => Friends.send($("fCode").value);
+  el.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => Friends.accept(Friends.reqs.find((q) => q.uid === b.dataset.acc)));
+  el.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => Friends.decline(Friends.reqs.find((q) => q.uid === b.dataset.dec)));
+  el.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => Friends.remove(Friends.list.find((f) => f.uid === b.dataset.rm)));
+}
+window.addEventListener("hashchange", () => Friends.checkHash());
 const isWatchDevice = () => {
   var _a;
   return Math.min(((_a = window.screen) == null ? void 0 : _a.width) || 9999, window.innerWidth) <= 320;
@@ -3249,6 +3573,7 @@ renderHome();
 applyScreenMode();
 initMP();
 Cloud.init();
+Friends.checkHash();
 </script>
 </body>
 </html>
