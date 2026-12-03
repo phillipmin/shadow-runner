@@ -76,6 +76,30 @@ def synth(text, lang, voice, rate):
     pcm = wav[44:]  # WAV 헤더 제거 (16bit mono)
     open(f, 'wb').write(pcm); return pcm
 
+def gemini(text, voice, style):
+    """Gemini 음성(Google AI Studio): 억양 지시문과 함께 문장을 읽게 한다. 무료 한도가 작아 천천히, 결과는 캐시."""
+    import time
+    cache = os.path.join(ROOT, 'voice', '.cache', f'gemini-{voice}-{hashlib.sha1(style.encode()).hexdigest()[:8]}')
+    os.makedirs(cache, exist_ok=True)
+    f = os.path.join(cache, hashlib.sha1(text.encode()).hexdigest()[:16] + '.pcm')
+    if os.path.exists(f): return open(f, 'rb').read()
+    body = {"contents": [{"parts": [{"text": style + text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+    req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": os.environ.get('GEMINI_API_KEY', 'injected-by-environment')})
+    for attempt in range(12):
+        try:
+            r = json.load(urllib.request.urlopen(req, timeout=120)); break
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors='ignore')
+            if e.code == 429 and ('PerDay' in msg or 'per day' in msg.lower()):
+                raise SystemExit('Gemini 무료 한도(하루)를 다 썼어요. 내일 같은 명령을 다시 실행하면 이어서 만들어요.')
+            if e.code in (429, 500, 503) and attempt < 11:
+                m = re.search(r'"retryDelay":\s*"(\d+)', msg); time.sleep(int(m.group(1)) + 2 if m else 25); continue
+            raise SystemExit(f'Gemini 오류 {e.code}: {msg[:300]}')
+    pcm = base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
+    open(f, 'wb').write(pcm); time.sleep(1); return pcm
+
 def decode_file(path):  # 팀원 녹음 → 24kHz mono 16bit
     return subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
 
@@ -89,20 +113,27 @@ def build(pid, g, P):
     vid = f'{pid}-{g}'; clips = clips_for(P); rec_dir = os.path.join(ROOT, 'voice', 'recordings', vid)
     recs = {os.path.splitext(f)[0]: os.path.join(rec_dir, f) for f in (os.listdir(rec_dir) if os.path.isdir(rec_dir) else []) if f.lower().endswith(AUDIO_EXT)}
     voice, rate = P['voices'][g], P.get('gspeed', 1.0)
+    use_gem = P.get('textEngine') == 'gemini'
     def get(k):
         if k in recs: return trim(decode_file(recs[k]), thr=500), 'rec'
+        if use_gem and k.startswith('t'): return trim(gemini(clips[k], voice, P['style'][g])), 'gemini'
         return trim(synth(clips[k], P['lang'], voice, rate)), 'tts'
-    with ThreadPoolExecutor(2) as ex: res = dict(zip(clips, ex.map(get, clips)))
+    if use_gem:  # 문장(Gemini)은 하나씩 천천히, 숫자(Chirp)는 병렬
+        res = {k: get(k) for k in clips if k.startswith('t')}
+        with ThreadPoolExecutor(2) as ex: res.update(zip([k for k in clips if not k.startswith('t')], ex.map(get, [k for k in clips if not k.startswith('t')])))
+        res = {k: res[k] for k in clips}
+    else:
+        with ThreadPoolExecutor(2) as ex: res = dict(zip(clips, ex.map(get, clips)))
     gap = b'\x00\x00' * int(SR * 0.12); body = bytearray(gap); meta = {}
     for k in clips:
         pcm, _ = res[k]; start = len(body) // 2 / SR; body += pcm; meta[k] = [round(start, 3), round(len(pcm) // 2 / SR, 3)]; body += gap
     os.makedirs(os.path.join(ROOT, 'voices'), exist_ok=True)
     mp3 = os.path.join(ROOT, 'voices', vid + '.mp3')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '48k', mp3], input=bytes(body), check=True)
-    used = sum(1 for v in res.values() if v[1] == 'rec')
-    json.dump({'v': 1, 'voice': f"{P['lang']}-Chirp3-HD-{voice}", 'recorded': used, 'clips': meta},
+    used = sum(1 for v in res.values() if v[1] == 'rec'); gem = sum(1 for v in res.values() if v[1] == 'gemini')
+    json.dump({'v': 1, 'voice': f"{P['lang']}-Chirp3-HD-{voice}", 'recorded': used, 'gemini': gem, 'clips': meta},
               open(os.path.join(ROOT, 'voices', vid + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-    print(f'{vid}: 조각 {len(clips)}개 (팀원 녹음 {used}개), {len(body)/2/SR:.0f}초, {os.path.getsize(mp3)//1024}KB')
+    print(f'{vid}: 조각 {len(clips)}개 (팀원 녹음 {used}개, 사투리 억양 {gem}개), {len(body)/2/SR:.0f}초, {os.path.getsize(mp3)//1024}KB')
 
 def script(pid, g, P):
     vid = f'{pid}-{g}'; d = os.path.join(ROOT, 'voice', 'recordings', vid); os.makedirs(d, exist_ok=True)
