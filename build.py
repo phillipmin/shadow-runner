@@ -52,6 +52,12 @@ if src == 'index.html':
     os.makedirs('docs', exist_ok=True)
     shutil.copy(os.path.join(out, 'index.html'), 'docs/index.html')
     open('docs/.nojekyll', 'w').close()
+    # 홈 화면 설치(PWA): 앱 정보·아이콘·서비스 워커(버전마다 저장본 갱신)
+    for f in ('manifest.webmanifest',):
+        shutil.copy(f, os.path.join('docs', f))
+    if os.path.isdir('icons'):
+        shutil.copytree('icons', 'docs/icons', dirs_exist_ok=True)
+    open('docs/sw.js', 'w').write(open('sw.js').read().replace('__VERSION__', ver))
     # 고품질 음성 팩 (voice/gen.py가 만든 voices/) → 공개 주소에서도 쓰도록 복사
     if os.path.isdir('voices'):
         shutil.copytree('voices', 'docs/voices', dirs_exist_ok=True)

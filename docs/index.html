@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5532D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shadow Runner">
 <title>Shadow Runner</title>
 <style>
   :root{
@@ -177,13 +182,20 @@
   .frow button{width:auto;padding:8px 12px;font-size:13px}
   .fcode{font-size:28px;font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums}
   .pick{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-weight:600}.pick input{width:auto}
+  #countdown{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:var(--orange);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  #countdown[hidden]{display:none}
+  #cdNum{font-size:min(50vw,220px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  #cdMsg{font-size:18px;font-weight:800}
+  .rcode{font-size:30px;font-weight:900;letter-spacing:.14em}
+  .rank{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+  .rank b.n{width:26px;font-size:18px}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v14.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -222,6 +234,12 @@
     <p class="small" id="shadowHint"></p>
   </div>
 
+  <div class="card" id="raceCard">
+    <div style="font-weight:800">실시간 레이스</div>
+    <div class="small" style="margin-top:4px">친구와 동시에 출발해 각자 동네에서 달려요. 달리는 동안 서로의 거리 차이가 실시간으로 보여요.</div>
+    <div class="row" style="margin-top:10px"><button class="secondary" id="roomNew">방 만들기</button><button class="ghost" id="roomJoinBtn">코드로 참가</button></div>
+  </div>
+
   <div class="card" id="friendPick" hidden>
     <div style="font-weight:800">친구 아바타와 함께 달리기</div>
     <div class="small" style="margin-top:4px">최대 4명까지 골라요. 친구가 그 기록 그대로 옆 차선에서 달려요.</div>
@@ -254,6 +272,13 @@
   <div id="historyList"></div>
 </section>
 
+<!-- RACE ROOM -->
+<section id="tab-room" class="hidden">
+  <h2>실시간 레이스</h2>
+  <div id="roomBody"></div>
+</section>
+<div id="countdown" hidden><div id="cdNum">3</div><div id="cdMsg">모두 같이 출발해요!</div></div>
+
 <!-- FRIENDS -->
 <section id="tab-friends" class="hidden">
   <h2>친구</h2>
@@ -263,6 +288,7 @@
 
 <!-- SETTINGS -->
 <section id="tab-settings" class="hidden">
+  <div class="card" id="installCard" hidden></div>
   <h2>내 러너</h2>
   <div class="card">
     <div class="row" style="align-items:center">
@@ -547,7 +573,7 @@ function distAt(samples, t) {
   return a.d + (b.d - a.d) * (t - a.t) / (b.t - a.t || 1);
 }
 function showTab(name) {
-  ["home", "history", "friends", "settings", "summary"].forEach((n) => $("tab-" + n).classList.toggle("hidden", n !== name));
+  ["home", "history", "friends", "room", "settings", "summary"].forEach((n) => $("tab-" + n).classList.toggle("hidden", n !== name));
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   if (name === "history") renderHistory();
   if (name === "friends") renderFriends();
@@ -2035,6 +2061,10 @@ async function startRun() {
     S.wake = await ((_a = navigator.wakeLock) == null ? void 0 : _a.request("screen"));
   } catch (e) {
   }
+  if (Room.starting) {
+    S.room = Room.id;
+    Room.starting = false;
+  }
   S.stopLoc = (S.sim ? simGps : realGps)(onPos, async (msg, denied) => {
     var _a2;
     $("gpsBar").textContent = msg;
@@ -2201,6 +2231,7 @@ function tick() {
     }
   } else $("pacerLine").hidden = true;
   pushPresence();
+  Room.push();
   if (MP.named) {
     const n = MP.livePeers().length;
     $("runTitle").textContent = (S.cond === "A" ? "GENERAL RUN" : S.shadow ? "SHADOW VS ME" : "FIRST RUN") + (n ? " · LIVE ".concat(n, "명") : " · LIVE");
@@ -2256,6 +2287,7 @@ async function finishRun(reached) {
     samples: S.samples,
     track: S.track,
     survey: null,
+    room: S.room || null,
     pacers: S.pacers,
     cadBase: S.cadBase || null,
     cadDrops: S.cadDrops || 0,
@@ -2266,6 +2298,7 @@ async function finishRun(reached) {
   };
   const hadShadow = !!S.shadow;
   leaveLive();
+  Room.finish(rec);
   S = null;
   $("run").classList.add("hidden");
   if (rec.dist < 20 && !await ask("이동 거리가 거의 없습니다. 그래도 저장할까요?", { yes: "저장", no: "버리기" })) {
@@ -2300,6 +2333,7 @@ const QUESTIONS = [
 let curRec = null, answers = {};
 function openSummary(rec) {
   var _a;
+  setTimeout(() => Room.showRank(rec), 0);
   curRec = rec;
   $("shareBtn").hidden = !(MP.db && ((_a = rec.track) == null ? void 0 : _a.length) > 1) || isShared(rec.id);
   answers = __spreadValues({}, rec.survey || {});
@@ -2545,6 +2579,7 @@ function getExtras(te) {
     }
     out.push({ dist: gd, key: "g" + g.key, kind: g.friend ? "friend" : "ghost", label: g.nick, color: g.color, lat: a == null ? void 0 : a.lat, lon: a == null ? void 0 : a.lon, lat2: b == null ? void 0 : b.lat, lon2: b == null ? void 0 : b.lon, speed: te < g.dur ? (distAt(g.samples, te + 2) - distAt(g.samples, te)) / 2 : 0 });
   }
+  for (const m of Room.live()) out.push({ dist: m.dist, key: "r" + m.uid, kind: "live", label: m.nick + " · LIVE", color: m.color, speed: m.speed });
   for (const p of MP.livePeers()) out.push({ dist: p.dist, key: "p" + p.peer, kind: "live", label: p.nick + " · LIVE", color: p.color, lat: p.lat, lon: p.lon, h: p.h, speed: p.speed });
   return out;
 }
@@ -2966,6 +3001,7 @@ const Cloud = {
       }
       await this.ensureCode();
       Friends.start();
+      Room.tryPending();
       const qs = await ref.collection("runs").get(), have = new Set(runs.map((x) => x.id)), cloudIds = /* @__PURE__ */ new Set();
       let got = 0, up = 0;
       qs.forEach((doc) => {
@@ -3308,7 +3344,343 @@ function renderFriends() {
   el.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => Friends.decline(Friends.reqs.find((q) => q.uid === b.dataset.dec)));
   el.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => Friends.remove(Friends.list.find((f) => f.uid === b.dataset.rm)));
 }
-window.addEventListener("hashchange", () => Friends.checkHash());
+window.addEventListener("hashchange", () => {
+  Friends.checkHash();
+  Room.checkHash();
+});
+document.addEventListener("visibilitychange", async () => {
+  var _a;
+  if (document.visibilityState === "visible" && S && !S.finishing) {
+    try {
+      S.wake = await ((_a = navigator.wakeLock) == null ? void 0 : _a.request("screen"));
+    } catch (e) {
+    }
+  }
+});
+const Room = {
+  id: null,
+  data: null,
+  members: [],
+  unsub: [],
+  offset: 0,
+  ready: false,
+  starting: false,
+  began: false,
+  lastPush: 0,
+  cdTimer: null,
+  pending: null,
+  col() {
+    return Cloud.db.collection("rooms");
+  },
+  mref(id) {
+    return this.col().doc(id || this.id).collection("members").doc(Cloud.user.uid);
+  },
+  now() {
+    return Date.now() + this.offset;
+  },
+  need() {
+    if (Cloud.status === "unavailable") {
+      notice("실시간 레이스는 공개 앱에서 Google 로그인 후 쓸 수 있어요.\n" + PUBLIC_URL);
+      return false;
+    }
+    if (!Cloud.user) {
+      notice("먼저 Google로 로그인해 주세요.");
+      return false;
+    }
+    return true;
+  },
+  async create() {
+    if (!this.need()) return;
+    const A = "abcdefghijkmnpqrstuvwxyz23456789";
+    let id = "";
+    for (let i = 0; i < 8; i++) id += A[Math.floor(Math.random() * A.length)];
+    try {
+      await this.col().doc(id).set({ host: Cloud.user.uid, target: Math.round((settings.target || 5) * 1e3), state: "lobby", createdAt: Date.now() });
+      await this.join(id);
+    } catch (e) {
+      console.warn(e);
+      notice("방을 만들지 못했어요. 보안 규칙(v15)이 게시됐는지 확인해 주세요.");
+    }
+  },
+  async join(id) {
+    if (!this.need()) return;
+    id = String(id || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
+    if (id.length !== 8) {
+      notice("방 코드는 8자리예요.");
+      return;
+    }
+    this.leave();
+    this.id = id;
+    this.ready = false;
+    this.began = false;
+    try {
+      const d = await this.col().doc(id).get();
+      if (!d.exists) {
+        this.id = null;
+        notice("이 방을 찾지 못했어요. 코드를 다시 확인해 주세요.");
+        return;
+      }
+      if (d.data().state !== "lobby") {
+        this.id = null;
+        notice("이미 출발한 레이스예요.");
+        return;
+      }
+      await this.mref().set({ nick: (settings.nick || "러너").slice(0, 12), color: settings.color || "#F5532D", photo: /^https:\/\//.test(Cloud.user.photoURL || "") ? Cloud.user.photoURL : "", ready: false, dist: 0, t: 0, speed: 0, at: Date.now(), fin: false });
+      await this.syncClock();
+      this.unsub.push(this.col().doc(id).onSnapshot((x) => {
+        this.data = x.exists ? x.data() : null;
+        this.onRoom();
+      }, () => {
+      }));
+      this.unsub.push(this.col().doc(id).collection("members").onSnapshot((q) => {
+        const a = [];
+        q.forEach((m) => a.push(__spreadValues({ uid: m.id }, m.data())));
+        this.members = a;
+        this.render();
+        this.renderRank();
+      }, () => {
+      }));
+      showTab("room");
+    } catch (e) {
+      console.warn(e);
+      this.id = null;
+      notice("방에 들어가지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+  },
+  async syncClock() {
+    try {
+      const ref = this.mref(), t0 = Date.now();
+      await ref.set({ clock: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      const d = await ref.get({ source: "server" }), t1 = Date.now(), c = d.data().clock;
+      if (c && c.toMillis) this.offset = c.toMillis() - (t0 + t1) / 2;
+    } catch (e) {
+      this.offset = 0;
+    }
+  },
+  leave() {
+    this.unsub.forEach((f) => {
+      try {
+        f();
+      } catch (e) {
+      }
+    });
+    this.unsub = [];
+    clearInterval(this.cdTimer);
+    $("countdown").hidden = true;
+    if (this.id && Cloud.user && !this.began) this.mref().delete().catch(() => {
+    });
+    this.id = null;
+    this.data = null;
+    this.members = [];
+  },
+  setReady() {
+    Metro.unlock();
+    if (!settings.simOn) Cad.start();
+    if (settings.vEngine === "pack") Pack.load();
+    this.ready = true;
+    if (!settings.simOn && "geolocation" in navigator) navigator.geolocation.getCurrentPosition(() => {
+    }, () => {
+    }, { enableHighAccuracy: true, timeout: 8e3 });
+    this.mref().set({ ready: true, at: Date.now() }, { merge: true }).catch(() => {
+    });
+  },
+  isHost() {
+    return this.data && Cloud.user && this.data.host === Cloud.user.uid;
+  },
+  go() {
+    if (!this.isHost()) return;
+    this.col().doc(this.id).set({ state: "countdown", startAt: Math.round(this.now() + 8e3) }, { merge: true }).catch(() => notice("출발 신호를 보내지 못했어요."));
+  },
+  onRoom() {
+    const d = this.data;
+    if (!d) {
+      this.render();
+      return;
+    }
+    if (d.state === "countdown" && !this.began && d.startAt) {
+      clearInterval(this.cdTimer);
+      $("countdown").hidden = false;
+      const tick2 = () => {
+        const left = Math.ceil((d.startAt - this.now()) / 1e3);
+        $("cdNum").textContent = left > 0 ? left : "출발!";
+        if (left <= 0) {
+          clearInterval(this.cdTimer);
+          setTimeout(() => {
+            $("countdown").hidden = true;
+          }, 700);
+          this.begin();
+        }
+      };
+      tick2();
+      this.cdTimer = setInterval(tick2, 200);
+    }
+    this.render();
+  },
+  begin() {
+    if (this.began || S) return;
+    this.began = true;
+    settings.target = (this.data.target || 5e3) / 1e3;
+    persistSet();
+    $("target").value = settings.target;
+    this.starting = true;
+    this.mref().set({ ready: true, dist: 0, t: 0, at: this.now(), fin: false }, { merge: true }).catch(() => {
+    });
+    startRun();
+  },
+  push() {
+    if (!S || !S.room || S.room !== this.id || !Cloud.user) return;
+    const n = Date.now();
+    if (n - this.lastPush < 2e3) return;
+    this.lastPush = n;
+    this.mref().set({ dist: Math.round(S.dist), t: Math.round(S.elapsed), speed: +(S.curSpeed || 0).toFixed(2), at: Math.round(this.now()) }, { merge: true }).catch(() => {
+    });
+  },
+  live() {
+    if (!S || !S.room || !Cloud.user) return [];
+    const n = this.now();
+    return this.members.filter((m) => m.uid !== Cloud.user.uid && num(m.dist)).map((m) => ({
+      uid: m.uid,
+      nick: String(m.nick || "러너").slice(0, 12),
+      color: okColor(m.color),
+      speed: num(m.speed) ? Math.min(10, m.speed) : 0,
+      dist: m.fin ? m.dist : m.dist + (num(m.speed) ? Math.min(10, m.speed) : 0) * Math.max(0, Math.min(10, (n - (m.at || n)) / 1e3))
+    }));
+  },
+  finish(rec) {
+    if (!S || !S.room || !Cloud.user) return;
+    this.mref().set({ fin: true, finT: Math.round(S.elapsed), dist: Math.round(S.dist), at: Math.round(this.now()) }, { merge: true }).catch(() => {
+    });
+  },
+  ranking() {
+    return this.members.slice().sort((a, b) => {
+      var _a, _b;
+      return (b.fin && b.dist >= (((_a = this.data) == null ? void 0 : _a.target) || 0) - 30) - (a.fin && a.dist >= (((_b = this.data) == null ? void 0 : _b.target) || 0) - 30) || (a.fin && b.fin ? (a.finT || 0) - (b.finT || 0) : (b.dist || 0) - (a.dist || 0));
+    });
+  },
+  showRank(rec) {
+    const old = $("rankCard");
+    if (old) old.remove();
+    if (!rec || !rec.room || rec.room !== this.id) return;
+    $("sumCard").insertAdjacentHTML("afterend", '<div class="card" id="rankCard"></div>');
+    this.renderRank();
+  },
+  renderRank() {
+    const el = $("rankCard");
+    if (!el) return;
+    const me = Cloud.user && Cloud.user.uid;
+    el.innerHTML = '<div style="font-weight:800">실시간 레이스 결과</div>' + this.ranking().map((m, i) => '<div class="rank"><b class="n">'.concat(i + 1, "</b>").concat(avatarImg(m, ' style="width:32px;height:32px;border-radius:50%"'), '<div style="flex:1">').concat(esc(String(m.nick || "러너").slice(0, 12))).concat(m.uid === me ? " (나)" : "", '</div><div class="small">').concat(m.fin ? fmtTime(m.finT || 0) : ((m.dist || 0) / 1e3).toFixed(2) + "km 달리는 중", "</div></div>")).join("");
+  },
+  link() {
+    return PUBLIC_URL + "#room-" + this.id;
+  },
+  async share() {
+    var _a;
+    const text = "Shadow Runner 실시간 레이스 같이 뛰자! (".concat((((_a = this.data) == null ? void 0 : _a.target) || 5e3) / 1e3, "km)\n방 코드: ").concat(this.id, "\n").concat(this.link());
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Shadow Runner 레이스 초대", text, url: this.link() });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      notice("초대 메시지를 복사했어요. 카톡에 붙여 넣어 보내세요.");
+    } catch (e) {
+      notice(text);
+    }
+  },
+  render() {
+    const el = $("roomBody");
+    if (!el) return;
+    if (!this.id || !this.data) {
+      el.innerHTML = '<div class="card small">참가 중인 레이스 방이 없어요. 달리기 탭에서 방을 만들거나 코드로 참가하세요.</div>';
+      return;
+    }
+    const d = this.data, me = Cloud.user.uid, mine = this.members.find((m) => m.uid === me), all = this.members.length, rd = this.members.filter((m) => m.ready).length;
+    const list = this.members.map((m) => '<div class="frow">'.concat(avatarImg(m), '<div class="nm"><b>').concat(esc(String(m.nick || "러너").slice(0, 12))).concat(m.uid === d.host ? " · 방장" : "").concat(m.uid === me ? " (나)" : "", '</b><span class="small">').concat(m.ready ? "✅ 준비 완료" : "준비 중…", "</span></div></div>")).join("");
+    el.innerHTML = '<div class="card"><div class="small">방 코드 · 목표 '.concat(d.target / 1e3, 'km</div><div class="rcode">').concat(esc(this.id), '</div>\n        <div class="row" style="margin-top:10px"><button class="secondary" id="rShare">친구 초대하기</button><button class="ghost" id="rLeave">나가기</button></div></div>\n      <div class="card"><div style="font-weight:800">참가자 ').concat(all, "명 · 준비 ").concat(rd, "명</div>").concat(list, "</div>\n      ").concat(d.state !== "lobby" ? '<div class="card small">레이스가 시작됐어요.</div>' : mine && mine.ready ? "" : '<button class="primary" id="rReady">준비 완료 (소리·위치 허용)</button>', "\n      ").concat(d.state === "lobby" && this.isHost() ? '<div style="height:10px"></div><button class="primary" id="rGo"'.concat(rd < 1 ? " disabled" : "", '>모두 출발 (8초 카운트다운)</button><p class="small">준비 완료를 누른 사람은 카운트다운이 끝나면 동시에 자동 출발해요.</p>') : d.state === "lobby" ? '<p class="small">방장이 출발을 누르면 카운트다운이 시작돼요. 이 화면을 켜 둔 채로 기다려 주세요.</p>' : "");
+    const b = (i, f) => {
+      const x = $(i);
+      if (x) x.onclick = f;
+    };
+    b("rShare", () => this.share());
+    b("rLeave", () => {
+      this.leave();
+      showTab("home");
+    });
+    b("rReady", () => this.setReady());
+    b("rGo", () => this.go());
+  },
+  checkHash() {
+    const m = location.hash.match(/^#room-([a-z0-9]{8})$/);
+    if (m) {
+      this.pending = m[1];
+      history.replaceState(null, "", location.pathname + location.search);
+      this.tryPending();
+    }
+  },
+  tryPending() {
+    if (!this.pending) return;
+    if (!Cloud.user) {
+      notice("레이스에 참가하려면 먼저 Google로 로그인해 주세요.");
+      return;
+    }
+    const id = this.pending;
+    this.pending = null;
+    this.join(id);
+  }
+};
+$("roomNew").onclick = () => Room.create();
+$("roomJoinBtn").onclick = () => {
+  $("modalMsg").innerHTML = '방 코드 8자리를 입력하세요<input id="roomCodeIn" style="margin-top:12px" autocapitalize="off" placeholder="예: ab3k9xq2">';
+  $("modalYes").textContent = "참가";
+  $("modalNo").textContent = "취소";
+  $("modalNo").classList.remove("hidden");
+  $("modal").classList.remove("hidden");
+  const done = (v) => {
+    $("modal").classList.add("hidden");
+    $("modalYes").onclick = $("modalNo").onclick = null;
+    if (v) Room.join($("roomCodeIn").value);
+  };
+  $("modalYes").onclick = () => done(true);
+  $("modalNo").onclick = () => done(false);
+  setTimeout(() => {
+    const i = $("roomCodeIn");
+    i && i.focus();
+  }, 50);
+};
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvt = e;
+  renderInstall();
+});
+function renderInstall() {
+  const el = $("installCard");
+  if (!el) return;
+  const standalone = window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (EMBED || standalone || location.protocol !== "https:") {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  el.innerHTML = installEvt ? '<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin:4px 0 10px">홈 화면에 아이콘으로 두고 바로 열 수 있어요. 인터넷이 없어도 열려요.</div><button class="secondary" id="installBtn">홈 화면에 설치</button>' : '<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin-top:4px">'.concat(ios ? "Safari 아래쪽 공유 버튼 → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요." : "브라우저 메뉴에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.", "</div>");
+  const b = $("installBtn");
+  if (b) b.onclick = async () => {
+    installEvt.prompt();
+    try {
+      await installEvt.userChoice;
+    } catch (e) {
+    }
+    installEvt = null;
+    renderInstall();
+  };
+}
+if ("serviceWorker" in navigator && !EMBED && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {
+}));
 const isWatchDevice = () => {
   var _a;
   return Math.min(((_a = window.screen) == null ? void 0 : _a.width) || 9999, window.innerWidth) <= 320;
@@ -3574,6 +3946,8 @@ applyScreenMode();
 initMP();
 Cloud.init();
 Friends.checkHash();
+Room.checkHash();
+renderInstall();
 </script>
 </body>
 </html>

@@ -1,0 +1,16 @@
+{
+  "name": "Shadow Runner — 어제의 나를 추월하다",
+  "short_name": "Shadow Runner",
+  "description": "과거의 내 기록, 친구와 함께 달리는 러닝 앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F1EA",
+  "theme_color": "#F5532D",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
