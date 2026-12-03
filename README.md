@@ -40,6 +40,7 @@
 | `voice/gen.py` · `voice/recordings/` | 음성 팩 생성 스크립트 · 팀원 녹음 폴더와 대본 |
 | `CHANGELOG.md` | 버전별 변경 기록 |
 | `firestore.rules` · `privacy.html` | Firebase 보안 규칙 · 개인정보처리방침·이용약관 |
+| `qr/` | 발표용 QR 코드 (앱 바로 열기) |
 | `TESTING.md` · `APPCHECK.md` | 실제 환경 테스트 체크리스트 · App Check 켜는 법 |
 | `PLAN.md` · `WATCH.md` · `MULTIPLAYER.md` | 기획 · 스마트워치 · 멀티플레이 설계 문서 |
 | `notes/update-notes.html` | 팀 공유용 업데이트 노트 |
