@@ -188,7 +188,9 @@
 <!-- HOME / SETUP -->
 <section id="tab-home">
   <h1>어제의 나를<br>추월하다</h1>
-  <p class="sub">같은 코스의 과거 기록이 실시간 경쟁 상대(Shadow)가 됩니다.</p>
+  <p class="sub">어디서 달리든, 과거의 내 기록이 실시간 경쟁 상대(Shadow)가 됩니다.</p>
+
+  <div class="card" id="acctCard"><div class="small">계정 확인 중…</div></div>
 
   <div class="card dark" id="demoCard">
     <div style="font-weight:800;margin-bottom:6px">처음이신가요?</div>
@@ -202,9 +204,9 @@
   </div>
   <p class="small" id="condDesc"></p>
 
-  <label for="course">코스</label>
-  <input id="course" list="courseList" placeholder="예: 학교 운동장, 한강 반포 5km">
-  <datalist id="courseList"></datalist>
+  <input id="course" type="hidden" value="자유 코스"><datalist id="courseList"></datalist>
+  <label>목표 거리</label>
+  <div class="seg" id="distSeg"><button data-d="1">1km</button><button data-d="3">3km</button><button data-d="5">5km</button><button data-d="10">10km</button><button data-d="21.1">하프</button></div>
 
   <div id="shadowPick">
     <label for="shadowSel">Shadow (과거의 나)</label>
@@ -217,13 +219,13 @@
   <p class="small" id="pacerHint"></p>
 
   <div class="card" id="mpCard">
-    <div style="font-weight:800">같은 코스 러너와 함께</div>
+    <div style="font-weight:800">다른 러너와 함께 (거리 기반)</div>
     <div class="small" id="mpStatus" style="margin-top:4px"></div>
     <label style="font-weight:600"><input type="checkbox" id="ghostsOn" style="width:auto"> 공유된 다른 러너 기록을 아바타로 함께 보기</label>
-    <label style="font-weight:600"><input type="checkbox" id="liveOn" style="width:auto"> 실시간 함께 달리기 (달리는 동안 내 위치를 같은 코스 러너에게 공유)</label>
+    <label style="font-weight:600"><input type="checkbox" id="liveOn" style="width:auto"> 실시간 함께 달리기 (claude.ai 링크 전용)</label>
   </div>
 
-  <label for="target">목표 거리 (km)</label>
+  <label for="target">목표 거리 직접 입력 (km)</label>
   <input id="target" type="number" inputmode="decimal" min="0.2" step="0.1" value="5">
 
   <div style="height:16px"></div>
@@ -443,10 +445,8 @@ function renderHome(){
   document.querySelectorAll('#condSeg button').forEach(b=>{const on=b.dataset.c===settings.cond;b.classList.toggle('on',on);b.classList.toggle('b',on&&b.dataset.c==='B')});
   $('condDesc').textContent=settings.cond==='B'?'달리는 중 과거의 나와의 거리 차이를 실시간으로 보여줍니다.':'비교 없이 기록만 측정하고, 운동 후에 확인합니다. (연구 통제 조건)';
   $('shadowPick').classList.toggle('hidden',settings.cond!=='B');
-  if(!$('course').value)$('course').value=settings.lastCourse||'';
-  $('target').value=settings.target;
-  const courses=[...new Set(runs.map(r=>r.course).filter(Boolean))];
-  $('courseList').innerHTML=courses.map(c=>`<option value="${esc(c)}">`).join('');
+  $('course').value=FREE_COURSE;$('target').value=settings.target;
+  document.querySelectorAll('#distSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===+settings.target));
   renderShadowOptions();
   $('pacerSel').innerHTML='<option value="off">없음</option><option value="auto">자동 (Shadow 추월 후 등장, 추월할 때마다 10초씩 빨라짐)</option>'+PACE_OPTS.map(p=>`<option value="${p}">${fmtPace(p)} /km 고정</option>`).join('');
   $('pacerSel').value=settings.pacer;
@@ -455,19 +455,23 @@ function renderHome(){
   $('demoCard').classList.toggle('hidden',runs.some(r=>r.course==='데모 코스'));
   $('simNote').textContent=settings.simOn?'⚠ GPS 시뮬레이션 모드 (설정에서 끌 수 있어요)':'';
 }
+const FREE_COURSE='자유 코스';
+/* Shadow 후보: 코스와 상관없이 모든 내 기록. 목표 거리의 80% 이상 달린 기록을 앞에, 그중 가장 빠른 것에 ★ */
+function shadowCands(){const tgt=(settings.target||5)*1000,all=runs.filter(r=>r.samples&&r.samples.length>1).sort((a,b)=>b.start-a.start);
+  const fit=all.filter(r=>r.dist>=tgt*.8),rest=all.filter(r=>r.dist<tgt*.8);return{list:fit.concat(rest),fit}}
 function renderShadowOptions(){
-  const course=$('course').value.trim();
-  const cands=runs.filter(r=>r.course===course&&r.samples.length>1).sort((a,b)=>b.start-a.start);
-  const best=cands.slice().sort((a,b)=>b.dist/b.dur-a.dist/a.dur)[0];
+  const course=FREE_COURSE,{list:cands,fit}=shadowCands();
+  const best=fit.slice().sort((a,b)=>b.dist/b.dur-a.dist/a.dur)[0];
   $('shadowSel').innerHTML=cands.length?cands.map(r=>`<option value="${r.id}">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} (${fmtPace(r.dur/(r.dist/1000))})${r===best?' ★최고':''}${r.sim?' [SIM]':''}</option>`).join('')
-    :'<option value="">이 코스의 과거 기록 없음</option>';
+    :'<option value="">아직 기록 없음</option>';
   const shared=sharedRunsFor(course);
   if(shared.length)$('shadowSel').insertAdjacentHTML('beforeend','<optgroup label="다른 러너 (공유된 기록)">'+shared.map(x=>`<option value="u:${esc(x.key)}">${esc(x.nick)} · ${(x.dist/1000).toFixed(2)}km · ${fmtTime(x.dur)} (${fmtPace(x.dur/(x.dist/1000))})</option>`).join('')+'</optgroup>');
   if(!cands.length&&shared.length)$('shadowHint').textContent='내 기록은 없지만 같은 코스 러너의 기록을 Shadow로 고를 수 있어요.';
-  $('shadowHint').textContent=cands.length?'최근 기록이 기본 선택됩니다.':'첫 기록이 다음 러닝의 Shadow가 됩니다. 이번엔 기록만 측정해요.';
+  $('shadowHint').textContent=cands.length?(fit.length?'목표 거리만큼 달린 가장 최근 기록이 기본 선택돼요. 어디서 달렸든 상관없어요.':'목표 거리보다 짧은 기록뿐이에요. Shadow가 먼저 멈출 수 있어요.'):'첫 기록이 다음 러닝의 Shadow가 됩니다. 이번엔 기록만 측정해요.';
 }
 document.querySelectorAll('#condSeg button').forEach(b=>b.onclick=()=>{settings.cond=b.dataset.c;persistSet();renderHome()});
-$('course').addEventListener('input',()=>{renderShadowOptions();renderMP()});
+document.querySelectorAll('#distSeg button').forEach(b=>b.onclick=()=>{settings.target=+b.dataset.d;persistSet();renderHome()});
+$('target').addEventListener('change',()=>{settings.target=Math.max(.2,+$('target').value||5);persistSet();renderHome()});
 const PACE_OPTS=[];for(let p=470;p>=180;p-=10)PACE_OPTS.push(p);
 $('pacerSel').onchange=()=>{settings.pacer=$('pacerSel').value;persistSet();renderHome()};
 $('ghostsOn').onchange=()=>{settings.ghosts=$('ghostsOn').checked;persistSet()};
@@ -481,7 +485,7 @@ function bindSettings(){
   $('simOn').checked=settings.simOn;$('simPace').value=settings.simPace;$('simSpeedup').value=settings.simSpeedup;
   const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;
     settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;
-    settings.nick=$('nick').value.trim().slice(0,12);settings.color=$('avatarColor').value;settings.photoPos=$('photoPos').value;applyPhoto();
+    settings.nick=$('nick').value.trim().slice(0,12);settings.color=$('avatarColor').value;if(Cloud.user)Cloud.saveProfile();settings.photoPos=$('photoPos').value;applyPhoto();
     settings.screen=$('screenMode').value;settings.wshape=$('wshape').value;persistSet();renderHome();applyScreenMode()};
   ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
 }
@@ -896,16 +900,15 @@ $('viewBtn').onclick=()=>setView(settings.view==='3d'?'2d':'3d');
 /* ============ run engine ============ */
 let S=null; // active session
 async function startRun(){
-  const course=$('course').value.trim();
-  if(!course){notice('코스 이름을 입력해주세요. 같은 코스끼리 Shadow가 연결됩니다.').then(()=>$('course').focus());return}
+  const course=FREE_COURSE;
   const target=Math.max(0.1,+$('target').value||5);
-  settings.lastCourse=course;settings.target=target;persistSet();
+  settings.target=target;persistSet();
   Metro.unlock();if(!settings.simOn)Cad.start();if(settings.vEngine==='pack')Pack.load(); // 사용자 터치 안에서 오디오·움직임 센서 허용
   const sv=$('shadowSel').value,shared=sharedRunsFor(course);
   const shadow=settings.cond==='B'?(sv.startsWith('u:')?shared.find(x=>'u:'+x.key===sv):runs.find(r=>r.id===sv)):null;
   // 함께 달리는 다른 러너 아바타: 사용자별 가장 빠른 공유 기록 (최대 4명)
   let others=[];if(settings.ghosts){const best={};for(const x of shared){if('u:'+x.key===sv)continue;const b=best[x.uid];if(!b||x.dist/x.dur>b.dist/b.dur)best[x.uid]=x}others=Object.values(best).slice(0,4);
-    if(course==='데모 코스')others.push(demoGhost())}
+    if(shadow&&shadow.demo)others.push(demoGhost())}
   S={id:'r'+Date.now().toString(36),course,cond:settings.cond,target:target*1000,shadowId:shadow?.id||null,shadow,
      sim:settings.simOn,k:settings.simOn?settings.simSpeedup:1,samples:[{t:0,d:0}],track:[],
      dist:0,elapsed:0,lastWall:null,paused:false,lastPos:null,lastCueAt:0,lastSign:0,leadChanges:0,minGap:0,maxGap:0,start:Date.now(),
@@ -1012,7 +1015,7 @@ async function finishRun(reached){
   const hadShadow=!!S.shadow;leaveLive();S=null;
   $('run').classList.add('hidden');
   if(rec.dist<20&&!await ask('이동 거리가 거의 없습니다. 그래도 저장할까요?',{yes:'저장',no:'버리기'})){showTab('home');return}
-  runs.push(rec);persistRuns();
+  runs.push(rec);persistRuns();Cloud.saveRun(rec);
   if(hadShadow)coach(rec.finalGap>=0?'finishWin':'finishLose',{gap:Math.abs(rec.finalGap)},3);
   else coach('finishSolo',{},3);
   if(watchActive()){wDone(rec);return}
@@ -1057,7 +1060,7 @@ function openSummary(rec){
 $('saveSurvey').onclick=async()=>{
   const need=[...QUESTIONS.map(q=>q.k),'rpe'].filter(k=>answers[k]==null);
   if(need.length&&!await ask(`응답하지 않은 문항이 ${need.length}개 있습니다. 그대로 저장할까요?`,{yes:'저장',no:'계속 응답'}))return;
-  const r=runs.find(x=>x.id===curRec.id);if(r){r.survey={...answers,at:Date.now()};persistRuns()}
+  const r=runs.find(x=>x.id===curRec.id);if(r){r.survey={...answers,at:Date.now()};persistRuns();Cloud.saveRun(r)}
   showTab('history');
 };
 $('skipSurvey').onclick=()=>showTab('history');
@@ -1070,7 +1073,7 @@ function renderHistory(){
       <div class="meta">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} · ${fmtPace(r.dur/(r.dist/1000||1))}${r.finalGap!=null?` · vs Shadow ${r.finalGap>=0?'+':''}${r.finalGap}m`:''}</div></div>
       <div>${r.survey&&!r.survey.partial?'':`<button class="x" data-survey="${r.id}">설문</button>`}${MP.db&&r.track?.length>1?(isShared(r.id)?`<button class="x" data-unshare="${r.id}">공유 취소</button>`:`<button class="x" data-share="${r.id}">공유</button>`):''}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
     :'<p class="sub">아직 기록이 없습니다. 첫 러닝을 시작해보세요!</p>';
-  $('historyList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await ask('이 기록을 삭제할까요? 되돌릴 수 없습니다.',{yes:'삭제',no:'취소'})){runs=runs.filter(r=>r.id!==b.dataset.del);persistRuns();renderHistory()}});
+  $('historyList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await ask('이 기록을 삭제할까요? 되돌릴 수 없습니다.',{yes:'삭제',no:'취소'})){runs=runs.filter(r=>r.id!==b.dataset.del);persistRuns();Cloud.deleteRun(b.dataset.del);renderHistory()}});
   $('historyList').querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRun(runs.find(r=>r.id===b.dataset.share)));
   $('historyList').querySelectorAll('[data-unshare]').forEach(b=>b.onclick=()=>unshareRun(b.dataset.unshare));
   $('historyList').querySelectorAll('[data-survey]').forEach(b=>b.onclick=()=>openSummary(runs.find(r=>r.id===b.dataset.survey)));
@@ -1103,7 +1106,7 @@ function createDemo(){
   runs.push({id:'demo'+Date.now().toString(36),start:Date.now()-86400000,course:'데모 코스',cond:'B',pid:settings.pid,sim:true,demo:true,target:1000,reached:true,
     dist:Math.round(last.d),dur:last.t,shadowId:null,finalGap:null,timeDiff:null,minGap:null,maxGap:null,leadChanges:0,samples,track,survey:{}});
   persistRuns();Object.assign(settings,{cond:'B',simOn:true,simPace:5.6,simSpeedup:10,target:1,lastCourse:'데모 코스'});persistSet();bindSettings();
-  $('course').value='데모 코스';renderHome();
+  renderHome();
 }
 $('demoBtn').onclick=()=>{createDemo();
   notice('어제의 나(6분/km, 1km) 기록을 만들었어요. 오늘의 나는 가상 위치로 5분 36초/km 페이스(10배속)로 같은 코스를 달립니다. 출발을 눌러보세요!');
@@ -1216,6 +1219,59 @@ function pushPresence(){if(!MP.named||!S)return;const me=S.track.at(-1),now=Date
   MP.named.presence({run:S.id,nick:(settings.nick||'러너').slice(0,12),color:settings.color,lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),h:+MV.heading.toFixed(3),speed:+(S.curSpeed||0).toFixed(2),dist:Math.round(S.dist)}).catch(()=>{})}
 function leaveLive(){try{MP.unsub?.();MP.named?.leave()}catch{}MP.named=null;MP.peers=[]}
 
+/* ============ 계정·클라우드 (Firebase) ============ */
+// 공개 웹 앱 설정값(비밀 아님). 데이터 보호는 firestore.rules가 담당.
+const FB_CONFIG={apiKey:"AIzaSyDb_ASpNjKX7jAsJ1nxUfmbypz0mfUycTQ",authDomain:"shadow-runner-2561f.firebaseapp.com",projectId:"shadow-runner-2561f",
+  storageBucket:"shadow-runner-2561f.firebasestorage.app",messagingSenderId:"27753335801",appId:"1:27753335801:web:dc41494651efc354d4cb28"};
+const FB_SDK='https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+const PUBLIC_URL='https://phillipmin.github.io/shadow-runner/';
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('load '+src));document.head.appendChild(sc)})}
+const runForCloud=r=>{const c={...r};delete c.track;return c};
+const Cloud={status:'loading',user:null,auth:null,db:null,count:0,msg:'',
+  async init(){
+    if(EMBED||location.protocol==='file:'){this.status='unavailable';renderAccount();return}
+    try{
+      if(!window.firebase){for(const f of['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'])await loadScript(FB_SDK+f)}
+      if(!firebase.apps.length)firebase.initializeApp(FB_CONFIG);
+      this.auth=firebase.auth();this.db=firebase.firestore();
+      try{this.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){} // 오프라인에서도 저장 → 연결되면 자동 업로드
+      this.auth.getRedirectResult().catch(e=>{this.msg='로그인하지 못했어요 ('+(e.code||e.message)+')';renderAccount()});
+      this.auth.onAuthStateChanged(u=>{this.user=u;this.status=u?'in':'out';renderAccount();if(u)this.onLogin(u)});
+    }catch(e){console.warn('cloud',e);this.status='error';renderAccount()}},
+  signIn(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    this.auth.signInWithPopup(p).catch(e=>{if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test(e.code||''))return this.auth.signInWithRedirect(p);
+      if(!/popup-closed|cancelled-popup/.test(e.code||'')){this.msg=e.code==='auth/unauthorized-domain'?'이 주소는 Firebase 승인된 도메인에 없어요.':'로그인하지 못했어요 ('+(e.code||e.message)+')';renderAccount()}})},
+  async signOut(){try{await this.auth.signOut()}catch(e){}},
+  me(){return this.db.collection('users').doc(this.user.uid)},
+  async onLogin(u){
+    try{
+      const ref=this.me(),snap=await ref.get(),now=Date.now();
+      if(!snap.exists)await ref.set({nick:(settings.nick||u.displayName||'러너').slice(0,12),color:settings.color||'#F5532D',createdAt:now,updatedAt:now});
+      else{const d=snap.data();if(d.nick&&!settings.nick){settings.nick=d.nick;persistSet();bindSettings()}}
+      // 기록 동기화: 클라우드에만 있는 기록은 받아오고, 이 기기에만 있는 실제 기록은 올림
+      const qs=await ref.collection('runs').get(),have=new Set(runs.map(x=>x.id)),cloudIds=new Set();let got=0,up=0;
+      qs.forEach(doc=>{cloudIds.add(doc.id);if(!have.has(doc.id)){try{const rr=JSON.parse(doc.data().data);if(rr&&rr.samples){runs.push(rr);got++}}catch(e){}}});
+      for(const x of runs)if(!cloudIds.has(x.id)&&!x.demo&&!x.sim){await this.saveRun(x);up++}
+      if(got)persistRuns();this.count=cloudIds.size+up;this.msg=got||up?`기록 동기화 완료 (받음 ${got} · 올림 ${up})`:'';
+      renderAccount();if(!S){renderHome();if(!$('tab-history').classList.contains('hidden'))renderHistory()}
+    }catch(e){console.warn('sync',e);this.msg=/permission/i.test(e.code||e.message||'')?'클라우드 권한이 아직 설정되지 않았어요 (보안 규칙 확인 필요).':'클라우드와 동기화하지 못했어요. 인터넷 연결을 확인하세요.';renderAccount()}},
+  saveRun(r){if(!this.user||!r||r.demo||r.sim)return Promise.resolve();
+    const body={start:r.start,dist:r.dist,dur:r.dur,cond:r.cond||'B',target:r.target||0,updatedAt:Date.now(),data:JSON.stringify(r)};
+    if(body.data.length>900000)body.data=JSON.stringify(runForCloud(r)); // 아주 긴 기록은 경로를 빼고 저장
+    return this.me().collection('runs').doc(r.id).set(body).then(()=>{this.count=Math.max(this.count,runs.filter(x=>!x.demo&&!x.sim).length);renderAccount()}).catch(e=>console.warn('save',e))},
+  deleteRun(id){if(this.user)this.me().collection('runs').doc(id).delete().catch(()=>{})},
+  saveProfile(){if(this.user)this.me().set({nick:(settings.nick||'러너').slice(0,12),color:settings.color,updatedAt:Date.now()},{merge:true}).catch(()=>{})}};
+function renderAccount(){
+  const el=$('acctCard');if(!el)return;const c=Cloud,m=c.msg?`<div class="small" style="margin-top:8px;color:var(--orange)">${esc(c.msg)}</div>`:'';
+  if(c.status==='unavailable')el.innerHTML=`<div style="font-weight:800">Google 로그인 · 클라우드 저장</div><div class="small" style="margin-top:4px">이 화면에서는 기록이 이 기기에만 저장돼요. 로그인해서 어느 기기에서든 내 기록과 달리려면 공개 앱에서 열어주세요.</div><div class="small" style="margin-top:6px;word-break:break-all">${PUBLIC_URL}</div>`;
+  else if(c.status==='loading')el.innerHTML='<div class="small">계정 확인 중…</div>';
+  else if(c.status==='error')el.innerHTML='<div class="small">로그인 서비스를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침하세요. 기록은 이 기기에 저장돼요.</div>';
+  else if(c.status==='out')el.innerHTML=`<div style="font-weight:800">Google로 로그인</div><div class="small" style="margin-top:4px">기록이 내 계정에 저장돼요. 휴대폰을 바꿔도 어제의 나와 그대로 달릴 수 있어요.</div><div style="height:10px"></div><button class="secondary" id="loginBtn">Google 계정으로 로그인</button>${m}`;
+  else{const u=c.user,img=u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer" style="width:44px;height:44px;border-radius:50%;object-fit:cover">`:'';
+    el.innerHTML=`<div class="list-item"><div style="display:flex;gap:10px;align-items:center">${img}<div><div style="font-weight:800">${esc(settings.nick||u.displayName||'러너')}</div><div class="meta">클라우드 저장 중 · 기록 ${c.count}개</div></div></div><button class="x" id="logoutBtn">로그아웃</button></div>${m}`}
+  const li=$('loginBtn');if(li)li.onclick=()=>Cloud.signIn();const lo=$('logoutBtn');if(lo)lo.onclick=async()=>{if(await ask('로그아웃할까요? 이 기기에 저장된 기록은 그대로 남아요.',{yes:'로그아웃',no:'취소'}))Cloud.signOut()};
+}
+
 /* ============ 스마트워치 화면 ============ */
 const isWatchDevice=()=>Math.min(window.screen?.width||9999,window.innerWidth)<=320;
 function watchActive(){const m=settings.screen||'auto';return location.hash==='#watch'||m==='watch'||(m==='auto'&&isWatchDevice())}
@@ -1228,20 +1284,19 @@ function applyScreenMode(){
   if(on&&!S)wShow('wHome');
 }
 function wShow(id){['wHome','wRun','wDone'].forEach(v=>$(v).hidden=v!==id);if(id==='wHome')wHome();if(id==='wRun'){$('wPages').scrollLeft=0;$('wStop').textContent='종료';$('wPause').textContent='일시정지';updateWatch()}}
-function wCourses(){const c=[...new Set(runs.slice().sort((a,b)=>b.start-a.start).map(r=>r.course).filter(Boolean))];if(settings.lastCourse&&!c.includes(settings.lastCourse))c.unshift(settings.lastCourse);return c.length?c:['내 코스']}
+const W_DISTS=[1,3,5,10,21.1];
 function wHome(){
-  const cs=wCourses(),course=cs.includes(settings.lastCourse)?settings.lastCourse:cs[0];settings.lastCourse=course;
-  $('wCourse').textContent=course+(cs.length>1?' ▾':'');
-  const sh=runs.filter(r=>r.course===course&&r.samples?.length>1).sort((a,b)=>b.start-a.start)[0];
+  $('wCourse').textContent=(+settings.target===21.1?'하프':settings.target+'km')+' ▾';
+  const sh=shadowCands().list[0];
   $('wCond').textContent=settings.cond==='B'?'B Shadow':'A 일반';
   $('wInfo').innerHTML=settings.cond==='A'?'비교 없이 기록만 측정':sh?`어제의 나 · ${(sh.dist/1000).toFixed(2)}km<br>${fmtTime(sh.dur)} · ${fmtPace(sh.dur/(sh.dist/1000))}`:'첫 기록이 Shadow가 돼요';
   $('wDemo').hidden=runs.some(r=>r.course==='데모 코스');$('wPacer').textContent=settings.pacer==='off'?'PACER 끔':/^\d+$/.test(settings.pacer)?'PACER '+fmtPace(+settings.pacer):'PACER 자동';
 }
-$('wCourse').onclick=()=>{const cs=wCourses(),i=cs.indexOf(settings.lastCourse);settings.lastCourse=cs[(i+1)%cs.length];persistSet();wHome()};
+$('wCourse').onclick=()=>{const i=W_DISTS.indexOf(+settings.target);settings.target=W_DISTS[(i+1)%W_DISTS.length];persistSet();wHome()};
 $('wPacer').onclick=()=>{settings.pacer=settings.pacer==='off'?'auto':'off';persistSet();wHome()};
 $('wCond').onclick=()=>{settings.cond=settings.cond==='B'?'A':'B';persistSet();wHome()};
-$('wDemo').onclick=()=>{createDemo();wHome()};
-$('wGo').onclick=()=>{$('course').value=settings.lastCourse||'내 코스';renderShadowOptions();$('target').value=settings.target;startRun()};
+$('wDemo').onclick=()=>{createDemo();settings.target=1;persistSet();wHome()};
+$('wGo').onclick=()=>{renderShadowOptions();$('target').value=settings.target;startRun()};
 $('wPages').addEventListener('scroll',()=>{const pg=$('wPages'),i=Math.round(pg.scrollLeft/pg.clientWidth);[...$('wDots').children].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
 $('wPause').onclick=()=>{$('pauseBtn').click();$('wPause').textContent=S?.paused?'재개':'일시정지'};
 $('wStop').onclick=()=>{if(!S)return;if($('wStop').dataset.arm){delete $('wStop').dataset.arm;finishRun(false);return}
@@ -1304,7 +1359,7 @@ $('mTest').onclick=()=>{if(Metro.on){Metro.stop();$('mTest').textContent='메트
   setTimeout(()=>{if(!S){Metro.stop();$('mTest').textContent='메트로놈 듣기'}},6000)};
 renderVoiceInfo();
 
-bindSettings();renderHome();applyScreenMode();initMP();
+bindSettings();renderHome();applyScreenMode();initMP();Cloud.init();
 </script>
 </body>
 </html>
