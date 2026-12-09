@@ -1,5 +1,5 @@
 rules_version = '2';
-// Shadow Runner — Firestore 보안 규칙 (v15.1)
+// Shadow Runner — Firestore 보안 규칙 (v20.0: 알림함·도전장 추가)
 // 붙여 넣는 곳: Firebase 콘솔 → Firestore Database → 규칙 탭 → 전체 교체 → 게시
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -51,6 +51,29 @@ service cloud.firestore {
           && request.resource.data.nick is string && request.resource.data.nick.size() <= 12
           && request.resource.data.photo is string && request.resource.data.photo.size() <= 500;
         allow read, delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fromUid);
+      }
+
+      // 알림함(친구의 새 기록·도전장·도전 결과): 친구만 자기 이름으로 넣고, 보기·지우기·읽음 표시는 본인만
+      match /inbox/{nid} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid != uid && isFriend(uid)
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.keys().hasOnly(['type', 'from', 'nick', 'at', 'runId', 'dist', 'dur', 'tgt', 's', 'msg', 'cid', 'win', 'dt'])
+          && request.resource.data.type in ['run', 'ch', 'res']
+          && request.resource.data.nick is string && request.resource.data.nick.size() <= 12
+          && request.resource.data.at is number
+          && (!('msg' in request.resource.data) || (request.resource.data.msg is string && request.resource.data.msg.size() <= 40))
+          && (!('s' in request.resource.data) || (request.resource.data.s is string && request.resource.data.s.size() < 100000));
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'status', 'result', 'counted']);
+      }
+
+      // 보낸 도전장(하루 3번 제한 확인용)·친구별 도전 전적: 본인만
+      match /sent/{sid} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+      match /record/{fid} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
       }
 
       // 친구 목록: 요청을 받은 사람이 수락할 때 양쪽에 생성, 삭제는 양쪽 누구나
