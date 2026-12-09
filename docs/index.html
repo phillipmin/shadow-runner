@@ -194,10 +194,14 @@
   .frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
   .frow:first-child{border-top:none}
   .frow img,.frow .ph{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--line);flex:0 0 40px}
+  .ph{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;border-radius:50%}.pick img,.pick .ph{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:0 0 32px;font-size:14px}
   .frow .nm{flex:1;min-width:0}.frow .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .frow button{width:auto;padding:8px 12px;font-size:13px}
   .fcode{font-size:28px;font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums}
-  .pick{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-weight:600}.pick input{width:auto}
+  .pick{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:700;cursor:pointer}
+  .pick input{width:22px;height:22px;margin:0;accent-color:var(--orange);flex:0 0 auto}
+  .pick span{display:flex;flex-direction:column;line-height:1.3}.pick small{font-weight:500;color:var(--muted);font-size:12.5px}
+  .pick:has(input:checked){border-color:var(--orange);background:var(--orange-soft)}.pick.off{opacity:.55;cursor:default}
   #countdown{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:var(--orange);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
   #countdown[hidden]{display:none}
   #cdNum{font-size:min(50vw,220px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
@@ -216,7 +220,7 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.4</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.5</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -264,7 +268,7 @@
 
   <div class="card" id="friendPick" hidden>
     <div style="font-weight:800">친구 아바타와 함께 달리기</div>
-    <div class="small" style="margin-top:4px">최대 4명까지 골라요. 친구가 그 기록 그대로 옆 차선에서 달려요.</div>
+    <div class="small" style="margin-top:4px">친구가 공유한 기록을 골라요 (최대 4명). 친구가 그 기록 그대로 옆 차선에서 함께 달려요.</div>
     <div id="friendPickList"></div>
   </div>
 
@@ -272,7 +276,7 @@
   <select id="pacerSel"></select>
   <p class="small" id="pacerHint"></p>
 
-  <div class="card" id="mpCard">
+  <div class="card" id="mpCard" hidden>
     <div style="font-weight:800">다른 러너와 함께 (거리 기반)</div>
     <div class="small" id="mpStatus" style="margin-top:4px"></div>
     <label style="font-weight:600"><input type="checkbox" id="ghostsOn" style="width:auto"> 공유된 다른 러너 기록을 아바타로 함께 보기</label>
@@ -2995,6 +2999,10 @@ async function initMP() {
   if (!$("tab-history").classList.contains("hidden")) renderHistory();
 }
 function renderMP() {
+  {
+    const c = $("mpCard");
+    if (c) c.hidden = !EMBED;
+  }
   const st = $("mpStatus");
   if (!st) return;
   const dis = MP.state !== "ready";
@@ -3349,6 +3357,9 @@ const Cloud = {
   }
 };
 function renderAccount() {
+  setTimeout(() => {
+    if (!S) renderFriendPick();
+  }, 0);
   const el = $("acctCard");
   if (!el) return;
   const c = Cloud, m = c.msg ? '<div class="small" style="margin-top:8px;color:var(--orange)">'.concat(esc(c.msg), "</div>") : "";
@@ -3674,7 +3685,7 @@ const Friends = {
     if (!S && !$("tab-home").classList.contains("hidden")) renderFriendPick();
   }
 };
-const avatarImg = (u, cls) => u.photo ? '<img src="'.concat(esc(u.photo), '" alt="" referrerpolicy="no-referrer"').concat(cls || "", ">") : '<div class="ph"></div>';
+const avatarImg = (u, cls) => u.photo ? '<img src="'.concat(esc(u.photo), '" alt="" referrerpolicy="no-referrer"').concat(cls || "", ">") : '<div class="ph" style="background:'.concat(okColor(u.color), '">').concat(esc(String(u.nick || "").trim().slice(0, 1)), "</div>");
 function friendBest(uid) {
   const tgt = (settings.target || 5) * 1e3, a = Friends.runs[uid] || [];
   return a.find((x) => x.dist >= tgt * 0.8) || a[0] || null;
@@ -3682,15 +3693,30 @@ function friendBest(uid) {
 function renderFriendPick() {
   const box = $("friendPick");
   if (!box) return;
-  const fr = Friends.list.filter((f) => friendBest(f.uid));
-  box.hidden = !(Cloud.user && fr.length);
-  if (box.hidden) return;
+  if (Cloud.status === "unavailable") {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const L = $("friendPickList");
+  if (!Cloud.user) {
+    L.innerHTML = '<div class="row" style="margin-top:10px"><button class="ghost" id="fpLogin">Google로 로그인하고 친구와 달리기</button></div>';
+    $("fpLogin").onclick = () => Cloud.signIn();
+    return;
+  }
+  if (!Friends.list.length) {
+    L.innerHTML = '<div class="small" style="margin-top:8px">아직 친구가 없어요.</div><div class="row" style="margin-top:8px"><button class="ghost" id="fpAdd">친구 추가하러 가기</button></div>';
+    $("fpAdd").onclick = () => showTab("friends");
+    return;
+  }
   const picks = new Set(settings.friendPicks || []);
-  $("friendPickList").innerHTML = fr.map((f) => {
-    const x = friendBest(f.uid), k = f.uid + ":" + x.id;
-    return '<label class="pick"><input type="checkbox" data-k="'.concat(esc(k), '"').concat(picks.has(k) ? " checked" : "", ">").concat(avatarImg(f, ' style="width:28px;height:28px;border-radius:50%"'), "<span>").concat(esc(f.nick), " · ").concat(fmtDate(x.start), " · ").concat((x.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(x.dur), "</span></label>");
+  L.innerHTML = Friends.list.map((f) => {
+    const x = friendBest(f.uid);
+    if (!x) return '<label class="pick off"><input type="checkbox" disabled>'.concat(avatarImg(f, ' style="width:32px;height:32px;border-radius:50%"'), "<span>").concat(esc(f.nick), "<small>아직 공유된 기록이 없어요</small></span></label>");
+    const k = f.uid + ":" + x.id;
+    return '<label class="pick"><input type="checkbox" data-k="'.concat(esc(k), '"').concat(picks.has(k) ? " checked" : "", ">").concat(avatarImg(f, ' style="width:32px;height:32px;border-radius:50%"'), "<span>").concat(esc(f.nick), "<small>").concat(fmtDate(x.start), " · ").concat((x.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(x.dur), "</small></span></label>");
   }).join("");
-  $("friendPickList").querySelectorAll("input").forEach((c) => c.onchange = () => {
+  $("friendPickList").querySelectorAll("input[data-k]").forEach((c) => c.onchange = () => {
     let a = [...$("friendPickList").querySelectorAll("input:checked")].map((x) => x.dataset.k);
     if (a.length > 4) {
       c.checked = false;
