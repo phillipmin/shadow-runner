@@ -195,7 +195,7 @@
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.2</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.3</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -677,7 +677,7 @@ function simPoint(d){
   return {lat:SIM_C.lat+y/110540,lon:SIM_C.lon+x/(111320*Math.cos(SIM_C.lat*Math.PI/180))};
 }
 function simGps(onPos){
-  const speed=1000/(settings.simPace*60), k=settings.simSpeedup;
+  const speed=1000/(settings.simPace*60), k=S&&S.k?S.k:settings.simSpeedup;
   let dist=0,last=Date.now(),phase=Math.random()*6;
   const iv=setInterval(()=>{const now=Date.now(),dt=(now-last)/1000*k;last=now;phase+=dt/40;
     dist+=speed*(1+0.12*Math.sin(phase))*dt;const p=simPoint(dist),j=()=>(Math.random()-.5)*1.4/111000;
@@ -807,7 +807,7 @@ function makeLabel(att){const cv=document.createElement('canvas');cv.width=480;c
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:!!att,transparent:true,sizeAttenuation:!!att}));sp.renderOrder=20;
   let last='';sp.userData.set=(text,bg,fg)=>{const k=text+bg;if(k===last)return;last=k;const c=cv.getContext('2d');c.clearRect(0,0,480,96);
     c.font='900 42px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';const w=Math.min(472,c.measureText(text).width+44);
-    c.fillStyle=bg;c.beginPath();c.roundRect((480-w)/2,12,w,72,36);c.fill();c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(text,240,50);tex.needsUpdate=true};
+    sp.userData.w=w/480;c.fillStyle=bg;c.beginPath();c.roundRect((480-w)/2,12,w,72,36);c.fill();c.fillStyle=fg;c.textAlign='center';c.textBaseline='middle';c.fillText(text,240,50);tex.needsUpdate=true};
   return sp}
 /* 사람형 러너: 골반-척추-머리, 어깨-팔꿈치-손, 엉덩이-무릎-발목-신발 관절 */
 function makeRunner(o){
@@ -933,11 +933,18 @@ function render3D(){
   }else{W3.sh.visible=W3.shLabel.visible=false;W3.gapMesh.visible=false}
   // 페이스메이커 · 다른 러너: 각자 차선에서 나와의 거리 차만큼
   const seen=new Set();let oi=0;
-  for(const e of getExtras(te)){const o=exRunner(e);seen.add(e.key);const x=e.kind==='pacer'?LANES.pacer:LANES.others[oi++%LANES.others.length],z=-((e.dist??D)-D);
-    o.r.position.set(x,0,z);o.r.rotation.y=0;o.r.visible=o.lb.visible=z<35;animateRunner(o.r,S.paused?0:e.speed,dt);o.lb.position.set(x,2.75,z);o.lb.userData.set(e.label,e.color,'#fff')}
-  for(const [k,o] of W3.ex)if(!seen.has(k))o.r.visible=o.lb.visible=false;
+  for(const e of getExtras(te)){const o=exRunner(e);seen.add(e.key);const x=e.kind==='pacer'?LANES.pacer:LANES.others[oi++%LANES.others.length],tgt=e.dist??D;
+    // 화면용 거리: 속도로 이어 달리며 새 값과의 차이를 부드럽게 메움 (실시간 갱신 간격·통신 지연에 의한 순간이동 방지)
+    if(o.d==null||Math.abs(tgt-o.d)>80)o.d=tgt;else if(!S.paused){const sp=(e.speed||0)*S.k;o.d+=Math.max(-3*S.k,Math.min(sp*1.6+8*S.k,sp+(tgt-o.d)*1.5))*dt}
+    const z=-(o.d-D),behind=z>4;
+    o.r.position.set(x,0,z);o.r.rotation.y=0;o.r.visible=!behind;o.lb.visible=z<120;animateRunner(o.r,S.paused?0:e.speed,dt);
+    // 내 뒤에 있는 러너는 몸 대신 화면 아래쪽에 '뒤 n m' 표시
+    if(behind){o.lb.position.set(x,2.3,0);o.lb.userData.set(`${e.label.replace(' · LIVE','')} · ${Math.round(o.d<D?D-o.d:0)}m 뒤`,e.color,'#fff')}
+    else{o.lb.position.set(x,2.75,z);o.lb.userData.set(e.label,e.color,'#fff')}}
+  for(const [k,o] of W3.ex)if(!seen.has(k)){o.r.visible=o.lb.visible=false;o.d=null}
   // 카메라: 내 등 뒤에 고정 (러너 게임식 3인칭)
   const cb=5.4/MV.zoomMul;W3.cam.position.set(0,3+cb*.1,cb);W3.cam.lookAt(0,.4,-16);
+  fitLabels();
   // 속도선: 빠를수록, 추월 직전일수록 강하게
   const closing=$('run').classList.contains('closing'),vel=10+spdNow*5+(closing?28:0);
   const L=W3.lines,arr=L.geometry.attributes.position.array,st=L.userData.st,len=.5+vel*.045;
@@ -971,7 +978,8 @@ async function startRun(){
     if(shadow&&shadow.demo)others.push(demoGhost())}
   for(const f of pickedFriendRuns())others.push(f);
   S={id:'r'+Date.now().toString(36),course,cond:settings.cond,target:target*1000,shadowId:shadow?.id||null,shadow,
-     sim:settings.simOn,k:settings.simOn?settings.simSpeedup:1,samples:[{t:0,d:0}],track:[],
+     sim:settings.simOn,k:settings.simOn&&!Room.starting?settings.simSpeedup:1, // 실시간 레이스는 모두 같은 시계로: 배속 없음
+     samples:[{t:0,d:0}],track:[],
      dist:0,elapsed:0,lastWall:null,paused:false,lastPos:null,lastCueAt:0,lastSign:0,leadChanges:0,minGap:0,maxGap:0,start:Date.now(),
      others,pacer:null,pacers:[],shadowShared:!!shadow?.uid,
      realStart:Date.now(),lastCueReal:0,cadSamples:[],cadBase:null,cadDrops:0,simCad:172,lastKm:0,lastKmT:0};
@@ -987,7 +995,7 @@ async function startRun(){
   S.stopLoc=(S.sim?simGps:realGps)(onPos,async(msg,denied)=>{$('gpsBar').textContent=msg;
     if(denied&&S&&!S.askedSim){S.askedSim=true;
       if(await ask('이 화면에서는 위치(GPS)를 사용할 수 없습니다. 가상 위치(시뮬레이션)로 계속할까요?',{yes:'시뮬레이션으로',no:'종료'})){
-        if(!S)return;S.stopLoc();settings.simOn=true;persistSet();bindSettings();S.sim=true;S.k=settings.simSpeedup;S.stopLoc=simGps(onPos)}
+        if(!S)return;S.stopLoc();settings.simOn=true;persistSet();bindSettings();S.sim=true;S.k=S.room?1:settings.simSpeedup;S.stopLoc=simGps(onPos)}
       else if(S){clearInterval(S.tick);cancelAnimationFrame(MV.raf);try{S.wake?.release()}catch{}S=null;$('run').classList.add('hidden')}}});
   S.lastWall=Date.now();
   S.tick=setInterval(tick,250);
@@ -1200,6 +1208,14 @@ function demoGhost(){ // 데모 코스 전용 가상 러너 (멀티플레이 화
 function exRunner(e){let o=W3.ex.get(e.key);if(o)return o;const c=new THREE.Color(e.color).getHex();
   const rr=makeRunner(e.kind==='ghost'?{ghost:true,shirt:c,shorts:c,skin:0xffffff,hair:c,shoe:0xffffff}:{shirt:c});const lb=makeLabel(false);lb.scale.set(.22,.044,1);
   W3.scene.add(rr,lb);o={r:rr,lb,h:null};W3.ex.set(e.key,o);return o}
+// 이름표가 화면 밖으로 잘리거나 서로 겹치지 않게 (화면 좌표에서 옮긴 뒤 같은 깊이로 되돌림)
+function fitLabels(){const cam=W3.cam;cam.updateMatrixWorld();const P=cam.projectionMatrix.elements,L=[];
+  const add=lb=>{if(!lb||!lb.visible)return;const v=lb.position.clone().project(cam);if(v.z>1)return;
+    L.push({lb,v,hw:lb.scale.x/2*P[0]*(lb.userData.w||1),hh:lb.scale.y/2*P[5]*.8})};
+  add(W3.shLabel);if(W3.ex)for(const o of W3.ex.values())add(o.lb);
+  L.sort((a,b)=>a.v.y-b.v.y);
+  L.forEach((a,i)=>{for(let j=0;j<i;j++){const b=L[j];if(Math.abs(a.v.x-b.v.x)<a.hw+b.hw&&Math.abs(a.v.y-b.v.y)<a.hh+b.hh)a.v.y=b.v.y+a.hh+b.hh}
+    const lim=.98-a.hw;a.v.x=Math.max(-lim,Math.min(lim,a.v.x));a.v.y=Math.min(.95-a.hh,a.v.y);a.lb.position.copy(a.v.clone().unproject(cam))})}
 function clearExtras(){if(!W3.ex)return;for(const o of W3.ex.values()){W3.scene.remove(o.r,o.lb)}W3.ex.clear()}
 function buildTread(wd){
   const g=new THREE.Group(),straight=Array.from({length:86},(_,i)=>({x:0,z:40-i*4}));
@@ -1509,7 +1525,7 @@ const Room={id:null,data:null,members:[],unsub:[],offset:0,ready:false,starting:
     this.render()},
   begin(){if(this.began||S)return;this.began=true;settings.target=(this.data.target||5000)/1000;persistSet();$('target').value=settings.target;
     this.starting=true;this.mref().set({ready:true,dist:0,t:0,at:this.now(),fin:false},{merge:true}).catch(()=>{});startRun()},
-  push(){if(!S||!S.room||S.room!==this.id||!Cloud.user)return;const n=Date.now();if(n-this.lastPush<2000)return;this.lastPush=n;
+  push(){if(!S||!S.room||S.room!==this.id||!Cloud.user)return;const n=Date.now();if(n-this.lastPush<950)return;this.lastPush=n;
     this.mref().set({dist:Math.round(S.dist),t:Math.round(S.elapsed),speed:+(S.curSpeed||0).toFixed(2),at:Math.round(this.now())},{merge:true}).catch(()=>{})},
   live(){if(!S||!S.room||!Cloud.user)return[];const n=this.now();
     return this.members.filter(m=>m.uid!==Cloud.user.uid&&num(m.dist)).map(m=>({uid:m.uid,nick:String(m.nick||'러너').slice(0,12),color:okColor(m.color),speed:num(m.speed)?Math.min(10,m.speed):0,

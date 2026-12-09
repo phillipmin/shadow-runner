@@ -195,7 +195,7 @@
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.2</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.3</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -1189,7 +1189,7 @@ function simPoint(d) {
   return { lat: SIM_C.lat + y / 110540, lon: SIM_C.lon + x / (111320 * Math.cos(SIM_C.lat * Math.PI / 180)) };
 }
 function simGps(onPos2) {
-  const speed = 1e3 / (settings.simPace * 60), k = settings.simSpeedup;
+  const speed = 1e3 / (settings.simPace * 60), k = S && S.k ? S.k : settings.simSpeedup;
   let dist = 0, last = Date.now(), phase = Math.random() * 6;
   const iv = setInterval(() => {
     const now = Date.now(), dt = (now - last) / 1e3 * k;
@@ -1566,6 +1566,7 @@ function makeLabel(att) {
     c.clearRect(0, 0, 480, 96);
     c.font = '900 42px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     const w = Math.min(472, c.measureText(text).width + 44);
+    sp.userData.w = w / 480;
     c.fillStyle = bg;
     c.beginPath();
     c.roundRect((480 - w) / 2, 12, w, 72, 36);
@@ -1938,18 +1939,34 @@ function render3D() {
   for (const e of getExtras(te)) {
     const o = exRunner(e);
     seen.add(e.key);
-    const x = e.kind === "pacer" ? LANES.pacer : LANES.others[oi++ % LANES.others.length], z = -(((_a = e.dist) != null ? _a : D) - D);
+    const x = e.kind === "pacer" ? LANES.pacer : LANES.others[oi++ % LANES.others.length], tgt = (_a = e.dist) != null ? _a : D;
+    if (o.d == null || Math.abs(tgt - o.d) > 80) o.d = tgt;
+    else if (!S.paused) {
+      const sp = (e.speed || 0) * S.k;
+      o.d += Math.max(-3 * S.k, Math.min(sp * 1.6 + 8 * S.k, sp + (tgt - o.d) * 1.5)) * dt;
+    }
+    const z = -(o.d - D), behind = z > 4;
     o.r.position.set(x, 0, z);
     o.r.rotation.y = 0;
-    o.r.visible = o.lb.visible = z < 35;
+    o.r.visible = !behind;
+    o.lb.visible = z < 120;
     animateRunner(o.r, S.paused ? 0 : e.speed, dt);
-    o.lb.position.set(x, 2.75, z);
-    o.lb.userData.set(e.label, e.color, "#fff");
+    if (behind) {
+      o.lb.position.set(x, 2.3, 0);
+      o.lb.userData.set("".concat(e.label.replace(" · LIVE", ""), " · ").concat(Math.round(o.d < D ? D - o.d : 0), "m 뒤"), e.color, "#fff");
+    } else {
+      o.lb.position.set(x, 2.75, z);
+      o.lb.userData.set(e.label, e.color, "#fff");
+    }
   }
-  for (const [k, o] of W3.ex) if (!seen.has(k)) o.r.visible = o.lb.visible = false;
+  for (const [k, o] of W3.ex) if (!seen.has(k)) {
+    o.r.visible = o.lb.visible = false;
+    o.d = null;
+  }
   const cb = 5.4 / MV.zoomMul;
   W3.cam.position.set(0, 3 + cb * 0.1, cb);
   W3.cam.lookAt(0, 0.4, -16);
+  fitLabels();
   const closing = $("run").classList.contains("closing"), vel = 10 + spdNow * 5 + (closing ? 28 : 0);
   const L = W3.lines, arr = L.geometry.attributes.position.array, st = L.userData.st, len = 0.5 + vel * 0.045;
   st.forEach((o, i) => {
@@ -2031,7 +2048,8 @@ async function startRun() {
     shadowId: (shadow == null ? void 0 : shadow.id) || null,
     shadow,
     sim: settings.simOn,
-    k: settings.simOn ? settings.simSpeedup : 1,
+    k: settings.simOn && !Room.starting ? settings.simSpeedup : 1,
+    // 실시간 레이스는 모두 같은 시계로: 배속 없음
     samples: [{ t: 0, d: 0 }],
     track: [],
     dist: 0,
@@ -2089,7 +2107,7 @@ async function startRun() {
         persistSet();
         bindSettings();
         S.sim = true;
-        S.k = settings.simSpeedup;
+        S.k = S.room ? 1 : settings.simSpeedup;
         S.stopLoc = simGps(onPos);
       } else if (S) {
         clearInterval(S.tick);
@@ -2617,6 +2635,30 @@ function exRunner(e) {
   o = { r: rr, lb, h: null };
   W3.ex.set(e.key, o);
   return o;
+}
+function fitLabels() {
+  const cam = W3.cam;
+  cam.updateMatrixWorld();
+  const P = cam.projectionMatrix.elements, L = [];
+  const add = (lb) => {
+    if (!lb || !lb.visible) return;
+    const v = lb.position.clone().project(cam);
+    if (v.z > 1) return;
+    L.push({ lb, v, hw: lb.scale.x / 2 * P[0] * (lb.userData.w || 1), hh: lb.scale.y / 2 * P[5] * 0.8 });
+  };
+  add(W3.shLabel);
+  if (W3.ex) for (const o of W3.ex.values()) add(o.lb);
+  L.sort((a, b) => a.v.y - b.v.y);
+  L.forEach((a, i) => {
+    for (let j = 0; j < i; j++) {
+      const b = L[j];
+      if (Math.abs(a.v.x - b.v.x) < a.hw + b.hw && Math.abs(a.v.y - b.v.y) < a.hh + b.hh) a.v.y = b.v.y + a.hh + b.hh;
+    }
+    const lim = 0.98 - a.hw;
+    a.v.x = Math.max(-lim, Math.min(lim, a.v.x));
+    a.v.y = Math.min(0.95 - a.hh, a.v.y);
+    a.lb.position.copy(a.v.clone().unproject(cam));
+  });
 }
 function clearExtras() {
   if (!W3.ex) return;
@@ -3714,7 +3756,7 @@ const Room = {
   push() {
     if (!S || !S.room || S.room !== this.id || !Cloud.user) return;
     const n = Date.now();
-    if (n - this.lastPush < 2e3) return;
+    if (n - this.lastPush < 950) return;
     this.lastPush = n;
     this.mref().set({ dist: Math.round(S.dist), t: Math.round(S.elapsed), speed: +(S.curSpeed || 0).toFixed(2), at: Math.round(this.now()) }, { merge: true }).catch(() => {
     });
