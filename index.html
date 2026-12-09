@@ -195,7 +195,7 @@
 <body>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.3</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -348,6 +348,10 @@
       <option value="0">끄기</option><option value="30">30초</option><option value="60" selected>1분</option><option value="120">2분</option><option value="300">5분</option>
     </select>
     <label><input type="checkbox" id="cueLead" checked style="width:auto"> 역전될 때 즉시 알림</label>
+    <label><input type="checkbox" id="autoPause" checked style="width:auto"> 자동 일시정지 (멈춰 서면 기록을 멈추고, 다시 달리면 이어서 기록)</label>
+    <label for="saver">절전 모드</label>
+    <select id="saver"><option value="auto">자동 (배터리 25% 이하일 때)</option><option value="on">항상 켜기</option><option value="off">끄기</option></select>
+    <p class="small">절전 모드에서는 3D 화면을 덜 자주, 낮은 해상도로 그려 배터리를 아껴요.</p>
   </div>
   <h2>GPS 시뮬레이션 (테스트용)</h2>
   <div class="card">
@@ -455,13 +459,19 @@ function ask(msg,{yes='확인',no='취소'}={}){return new Promise(res=>{
   $('modalYes').onclick=()=>done(true);$('modalNo').onclick=()=>done(false);$('modalYes').focus()})}
 const notice=msg=>ask(msg,{yes:'확인',no:''});
 const EMBED=(()=>{try{return window.self!==window.top}catch{return true}})();
+// 휴대폰 앱(Capacitor)으로 실행 중인지: 앱에서는 화면이 꺼져도 GPS 기록, 앱 전용 Google 로그인 사용
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const NP=n=>NATIVE&&window.Capacitor.Plugins?window.Capacitor.Plugins[n]:null;
+// 절전 모드: 설정 또는 배터리 25% 이하(충전 중 아님)
+const Bat={low:false};try{navigator.getBattery&&navigator.getBattery().then(b=>{const u=()=>{Bat.low=!b.charging&&b.level<=.25};u();b.addEventListener('levelchange',u);b.addEventListener('chargingchange',u)}).catch(()=>{})}catch(e){}
+function saverOn(){return settings.saver==='on'||(settings.saver!=='off'&&Bat.low)}
 
 /* ============ storage ============ */
 const LS_RUNS='sr.runs.v1', LS_SET='sr.settings.v1';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){notice('저장 실패: 브라우저 저장 공간을 사용할 수 없습니다. JSON 백업으로 기록을 보관하세요.');return false}};
 let runs=load(LS_RUNS,[]);
-let settings=Object.assign({vPack:'friend',vGender:'auto',vEngine:'pack',vRate:1,cadCoach:true,cadTarget:'auto',pacer:'auto',ghosts:true,live:false,nick:'',color:'#F5532D',photoPos:'head',view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5},load(LS_SET,{}));
+let settings=Object.assign({vPack:'friend',vGender:'auto',vEngine:'pack',vRate:1,cadCoach:true,cadTarget:'auto',pacer:'auto',ghosts:true,live:false,nick:'',color:'#F5532D',photoPos:'head',view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5,autoPause:true,saver:'auto'},load(LS_SET,{}));
 const persistRuns=()=>save(LS_RUNS,runs);
 const persistSet=()=>save(LS_SET,settings);
 if(!settings.vEngine2){settings.vEngine='pack';settings.vEngine2=true;persistSet()} // v11: 고품질 음성을 기본으로
@@ -541,13 +551,13 @@ $('liveOn').onchange=()=>{settings.live=$('liveOn').checked;persistSet();renderM
 function bindSettings(){
   $('nick').value=settings.nick||'';$('avatarColor').value=settings.color;$('photoPos').value=settings.photoPos;$('photoPrev').src=photoURL||'data:,';
   $('screenMode').value=settings.screen||'auto';$('wshape').value=settings.wshape||'round';
-  $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;
+  $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;$('autoPause').checked=settings.autoPause!==false;$('saver').value=settings.saver||'auto';
   $('simOn').checked=settings.simOn;$('simPace').value=settings.simPace;$('simSpeedup').value=settings.simSpeedup;
-  const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;
+  const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;settings.autoPause=$('autoPause').checked;settings.saver=$('saver').value;
     settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;
     settings.nick=$('nick').value.trim().slice(0,12);settings.color=$('avatarColor').value;if(Cloud.user)Cloud.saveProfile();settings.photoPos=$('photoPos').value;applyPhoto();
     settings.screen=$('screenMode').value;settings.wshape=$('wshape').value;persistSet();renderHome();applyScreenMode()};
-  ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
+  ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','autoPause','saver','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
 }
 
 /* ============ 음성 코치 ============ */
@@ -661,9 +671,22 @@ function cadenceCoach(){
 }
 
 /* ============ location sources ============ */
+// GPS 보정(칼만 필터): 정확도가 낮은 점일수록 덜 믿고, 시간이 지날수록 움직였을 가능성을 키움 → 지그재그로 거리가 부풀려지는 것 방지
+function gpsFilter(){let lat=null,lon=null,v=0,t=0;const Q=3;
+  return(p,k)=>{const a=Math.max(1,p.acc);if(lat==null){lat=p.lat;lon=p.lon;v=a*a;t=p.ts;return p}
+    const dt=Math.max(0,(p.ts-t)/1000)*(k||1);t=p.ts;v+=dt*Q*Q;const g=v/(v+a*a);lat+=g*(p.lat-lat);lon+=g*(p.lon-lon);v=(1-g)*v;
+    return{lat,lon,acc:p.acc,alt:p.alt,ts:p.ts}}}
+// 오르막 보정: 경사에 따른 에너지 비용 (Minetti 2002), 평지 = 1
+function gradeCost(g){g=Math.max(-.3,Math.min(.3,g));return(155.4*g**5-30.4*g**4-43.3*g**3+46.3*g**2+19.5*g+3.6)/3.6}
 function realGps(onPos,onErr){
+  const BG=NP('BackgroundGeolocation');
+  if(BG){let id=null,stopped=false; // 앱: 화면이 꺼지거나 다른 앱을 써도 계속 기록 (알림창에 '기록 중' 표시)
+    BG.addWatcher({backgroundTitle:'Shadow Runner 기록 중',backgroundMessage:'화면을 꺼도 달린 거리를 계속 기록해요.',requestPermissions:true,stale:false,distanceFilter:0},(l,e)=>{
+      if(e){const no=e.code==='NOT_AUTHORIZED';onErr(no?'위치 권한이 거부되었습니다. 휴대폰 설정에서 위치를 허용해 주세요.':'GPS 신호를 찾는 중…',no);return}
+      if(l)onPos({lat:l.latitude,lon:l.longitude,acc:l.accuracy,alt:l.altitude,ts:l.time||Date.now()})}).then(x=>{id=x;if(stopped)BG.removeWatcher({id:x})}).catch(()=>onErr('GPS를 켜지 못했어요.'));
+    return()=>{stopped=true;if(id)BG.removeWatcher({id})}}
   if(!('geolocation'in navigator)){onErr('이 브라우저는 GPS를 지원하지 않습니다.');return()=>{}}
-  const id=navigator.geolocation.watchPosition(p=>onPos({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,ts:p.timestamp||Date.now()}),
+  const id=navigator.geolocation.watchPosition(p=>onPos({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,alt:p.coords.altitude,ts:p.timestamp||Date.now()}),
     e=>onErr(e.code===1?'위치 권한이 거부되었습니다.':'GPS 신호를 찾는 중…',e.code===1),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
   return()=>navigator.geolocation.clearWatch(id);
 }
@@ -681,7 +704,7 @@ function simGps(onPos){
   let dist=0,last=Date.now(),phase=Math.random()*6;
   const iv=setInterval(()=>{const now=Date.now(),dt=(now-last)/1000*k;last=now;phase+=dt/40;
     dist+=speed*(1+0.12*Math.sin(phase))*dt;const p=simPoint(dist),j=()=>(Math.random()-.5)*1.4/111000;
-    onPos({lat:p.lat+j(),lon:p.lon+j(),acc:5,ts:now})},1000/Math.min(k,5));
+    onPos({lat:p.lat+j(),lon:p.lon+j(),acc:5,alt:30+12*Math.sin(dist/160),ts:now})},1000/Math.min(k,5));
   return()=>clearInterval(iv);
 }
 
@@ -905,7 +928,9 @@ function fxOvertake(ahead,title,sub){
   if(watchActive()){const f=$('wFlash');f.textContent=ahead?'추월!':'역전당함';f.classList.toggle('down',!ahead);f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}}
 function render3D(){
   MV.raf=requestAnimationFrame(render3D);
-  if(!S)return;const now=performance.now(),dt=Math.min(.1,(now-(W3.last||now))/1000);W3.last=now;
+  if(!S)return;if(saverOn()&&W3.last&&performance.now()-W3.last<45)return; // 절전: 약 20프레임
+  const now=performance.now(),dt=Math.min(.1,(now-(W3.last||now))/1000);W3.last=now;
+  {const pr=saverOn()?1:Math.min(2,window.devicePixelRatio||1);if(W3.pr!==pr){W3.pr=pr;W3.renderer.setPixelRatio(pr);W3.w=0}}
   const cv=$('map3d'),w=cv.clientWidth,h=cv.clientHeight;if(w&&(w!==W3.w||h!==W3.h)){W3.w=w;W3.h=h;W3.renderer.setSize(w,h,false);W3.cam.aspect=w/h;W3.cam.updateProjectionMatrix()}
   if(!W3.built)build3D();
   const te=S.elapsed+(S.paused?0:(Date.now()-S.lastWall)/1000*S.k);
@@ -982,7 +1007,7 @@ async function startRun(){
      samples:[{t:0,d:0}],track:[],
      dist:0,elapsed:0,lastWall:null,paused:false,lastPos:null,lastCueAt:0,lastSign:0,leadChanges:0,minGap:0,maxGap:0,start:Date.now(),
      others,pacer:null,pacers:[],shadowShared:!!shadow?.uid,
-     realStart:Date.now(),lastCueReal:0,cadSamples:[],cadBase:null,cadDrops:0,simCad:172,lastKm:0,lastKmT:0};
+     realStart:Date.now(),lastCueReal:0,filt:gpsFilter(),lastMoveAt:Date.now(),autoPaused:false,gapDist:0,ascent:0,altS:null,altAnchor:null,segD:0,hasAlt:false,cadSamples:[],cadBase:null,cadDrops:0,simCad:172,lastKm:0,lastKmT:0};
   if(/^\d+$/.test(settings.pacer))spawnPacer(+settings.pacer,0,0,true);
   if(settings.live&&MP.room)joinLive(course);
   const run=$('run');run.classList.remove('hidden');run.classList.toggle('cond-a',S.cond==='A');
@@ -1005,24 +1030,37 @@ async function startRun(){
   {const ev=shadow?'start':'startSolo';if(settings.vEngine==='pack'&&!Pack.ready()){let done=false;const go=()=>{if(!done&&S){done=true;coach(ev,{},3)}};Pack.load().then(go);setTimeout(go,2500)}else coach(ev,{},3)}
   tick();
 }
-function onPos(p){
-  if(!S||S.paused)return;
-  $('gpsBar').textContent=`GPS 정확도 ±${Math.round(p.acc)}m${S.sim?' · 시뮬레이션':''}`;
-  if(p.acc>30)return;                       // 부정확한 점은 무시
-  S.track.push({t:+S.elapsed.toFixed(1),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),acc:Math.round(p.acc)});
+function onPos(raw){
+  if(!S)return;
+  if(S.paused){ // 자동 일시정지 중: 멈춘 곳에서 충분히 벗어나면 이어서 기록
+    if(S.autoPaused&&raw.acc<=30&&S.pauseAt&&hav(S.pauseAt,raw)>Math.max(12,raw.acc*1.2))autoResume();
+    return}
+  $('gpsBar').textContent=`GPS 정확도 ±${Math.round(raw.acc)}m${S.sim?' · 시뮬레이션':''}${saverOn()?' · 절전':''}`;
+  if(raw.acc>30)return;                       // 부정확한 점은 무시
+  S.rawLast=raw;const p=S.filt(raw,S.k);
+  S.track.push(Object.assign({t:+S.elapsed.toFixed(1),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),acc:Math.round(p.acc)},num(p.alt)?{alt:+p.alt.toFixed(1)}:{}));
   if(S.lastPos){
     const d=hav(S.lastPos,p), dt=Math.max(0.5,(p.ts-S.lastPos.ts)/1000*S.k);
     if(d<Math.max(2,p.acc*0.3))return;      // 정지 상태의 GPS 흔들림 무시
     if(d/dt>9){S.lastPos=p;return}         // 비정상 점프(>32km/h) 무시
-    S.dist+=d;
+    S.dist+=d;S.lastMoveAt=Date.now();
+    // 고도: 부드럽게 다듬은 뒤 25m 구간마다 경사를 구해 '평지 환산 거리'에 더함
+    if(num(p.alt)){S.altS=S.altS==null?p.alt:S.altS+(p.alt-S.altS)*.25;if(S.altAnchor==null){S.altAnchor=S.altS;S.segD=0}
+      S.segD+=d;if(S.segD>=25){const up=S.altS-S.altAnchor;S.gapDist+=S.segD*gradeCost(up/S.segD);if(up>1)S.ascent+=up;S.altAnchor=S.altS;S.segD=0;S.hasAlt=true}}
+    else S.gapDist+=d;
   }
   S.lastPos=p;
 }
+function autoPause(){if(!S||S.paused)return;S.paused=true;S.autoPaused=true;S.pauseAt=S.rawLast||S.lastPos;S.autoPauses=(S.autoPauses||0)+1;
+  $('pauseBtn').textContent='재개';$('gpsBar').textContent='자동 일시정지 · 다시 달리면 이어서 기록해요';Metro.stop();coach('pause',{},3)}
+function autoResume(){if(!S||!S.autoPaused)return;S.paused=false;S.autoPaused=false;S.lastPos=null;S.filt=gpsFilter();S.lastMoveAt=Date.now();S.lastWall=Date.now();
+  $('pauseBtn').textContent='일시정지';coach('resume',{},3)}
 function tick(){
   if(!S)return;
   const now=Date.now();
   if(!S.paused)S.elapsed+=(now-S.lastWall)/1000*S.k;
   S.lastWall=now;
+  if(settings.autoPause!==false&&!S.sim&&!S.paused&&S.dist>30&&now-S.lastMoveAt>10000)autoPause();
   const t=S.elapsed, last=S.samples[S.samples.length-1];
   if(!S.paused&&t-last.t>=1)S.samples.push({t:+t.toFixed(1),d:+S.dist.toFixed(1)});
   // 최근 30초 페이스
@@ -1069,7 +1107,7 @@ function tick(){
   if(watchActive())updateWatch();
   if(S.dist>=S.target)finishRun(true);
 }
-$('pauseBtn').onclick=()=>{if(!S)return;S.paused=!S.paused;S.lastPos=null;$('pauseBtn').textContent=S.paused?'재개':'일시정지';if(S.paused)Metro.stop();coach(S.paused?'pause':'resume',{},3)};
+$('pauseBtn').onclick=()=>{if(!S)return;S.paused=!S.paused;S.autoPaused=false;S.lastPos=null;S.lastMoveAt=Date.now();S.lastWall=Date.now();$('pauseBtn').textContent=S.paused?'재개':'일시정지';if(S.paused)Metro.stop();coach(S.paused?'pause':'resume',{},3)};
 $('stopBtn').onclick=async()=>{if(S&&await ask('러닝을 종료할까요?',{yes:'종료',no:'계속 달리기'})&&S)finishRun(false)};
 
 async function finishRun(reached){
@@ -1081,7 +1119,8 @@ async function finishRun(reached){
     dist:Math.round(S.dist),dur:Math.round(t),shadowId:S.shadowId,
     finalGap:S.shadow?Math.round(S.gap):null,timeDiff:shadowT!=null?Math.round(shadowT-t):null,
     minGap:S.shadow?Math.round(S.minGap):null,maxGap:S.shadow?Math.round(S.maxGap):null,leadChanges:S.leadChanges,
-    samples:S.samples,track:S.track,survey:null,room:S.room||null,pacers:S.pacers,cadBase:S.cadBase||null,cadDrops:S.cadDrops||0,voicePack:settings.vPack,othersShown:(S.others||[]).length,live:!!MP.named,shadowShared:S.shadowShared};
+    samples:S.samples,track:S.track,survey:null,room:S.room||null,pacers:S.pacers,cadBase:S.cadBase||null,cadDrops:S.cadDrops||0,voicePack:settings.vPack,othersShown:(S.others||[]).length,live:!!MP.named,shadowShared:S.shadowShared,
+    ascent:S.hasAlt?Math.round(S.ascent):null,gapPace:S.hasAlt&&S.dist>200?Math.round(t/((S.gapDist+S.segD)/1000)):null,autoPauses:S.autoPauses||0};
   const hadShadow=!!S.shadow;leaveLive();Room.finish(rec);S=null;
   $('run').classList.add('hidden');
   if(rec.dist<20&&!await ask('이동 거리가 거의 없습니다. 그래도 저장할까요?',{yes:'저장',no:'버리기'})){showTab('home');return}
@@ -1114,7 +1153,8 @@ function openSummary(rec){setTimeout(()=>Room.showRank(rec),0);
       <p style="text-align:center;font-weight:700">${w?'어제의 나를 추월했어요!':'이번엔 Shadow가 앞섰어요'}${rec.timeDiff!=null?` · ${rec.timeDiff>=0?Math.abs(rec.timeDiff)+'초 단축':Math.abs(rec.timeDiff)+'초 느림'}`:''}</p>`}
   else head=`<div class="eyebrow" style="color:#fff">${rec.cond==='A'?'GENERAL RUN':'FIRST RUN'}</div><div class="big-result">${(rec.dist/1000).toFixed(2)}km</div>`;
   $('sumCard').innerHTML=head+`<div class="row" style="margin-top:12px;text-align:center"><div><b>${fmtTime(rec.dur)}</b><div class="small" style="color:#fff">시간</div></div>
-    <div><b>${pace}</b><div class="small" style="color:#fff">평균 페이스</div></div><div><b>${rec.leadChanges}</b><div class="small" style="color:#fff">역전 횟수</div></div></div>`;
+    <div><b>${pace}</b><div class="small" style="color:#fff">평균 페이스</div></div><div><b>${rec.leadChanges}</b><div class="small" style="color:#fff">역전 횟수</div></div></div>`+
+    (rec.gapPace?`<p class="small" style="color:#fff;text-align:center;margin:10px 0 0">오르막 보정 페이스 <b>${fmtPace(rec.gapPace)}</b> · 오른 높이 약 ${rec.ascent}m</p>`:'');
   let h=QUESTIONS.map(x=>`<div class="card"><div style="font-weight:700;font-size:15px;margin-bottom:10px">${x.q}</div>
     <div class="likert" data-k="${x.k}">${[1,2,3,4,5].map(v=>`<button data-v="${v}">${v}</button>`).join('')}</div>
     <div class="scale-lbl"><span>전혀 아니다</span><span>매우 그렇다</span></div></div>`).join('');
@@ -1334,10 +1374,14 @@ const Cloud={status:'loading',user:null,auth:null,db:null,count:0,msg:'',
       this.auth.getRedirectResult().catch(e=>{this.msg=fbErr(e,'로그인하지 못했어요.');renderAccount()});
       this.auth.onAuthStateChanged(u=>{this.user=u;this.status=u?'in':'out';renderAccount();if(u)this.onLogin(u)});
     }catch(e){console.warn('cloud',e);this.status='error';renderAccount()}},
-  signIn(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  signIn(){const FA=NP('FirebaseAuthentication');
+    if(FA){FA.signInWithGoogle().then(r=>{const tok=r&&r.credential&&r.credential.idToken;if(!tok)throw{code:'auth/no-token',message:'토큰 없음'};
+        return this.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok))})
+      .catch(e=>{if(!/cancel/i.test(String(e&&(e.code||e.message)||e))){this.msg=fbErr(e,'로그인하지 못했어요.');renderAccount()}});return}
+    const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
     this.auth.signInWithPopup(p).catch(e=>{if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test(e.code||''))return this.auth.signInWithRedirect(p);
       if(!/popup-closed|cancelled-popup/.test(e.code||'')){this.msg=fbErr(e,'로그인하지 못했어요.');renderAccount()}})},
-  async signOut(){Friends.stop();try{await this.auth.signOut()}catch(e){}},
+  async signOut(){Friends.stop();try{const FA=NP('FirebaseAuthentication');if(FA)await FA.signOut()}catch(e){}try{await this.auth.signOut()}catch(e){}},
   me(){return this.db.collection('users').doc(this.user.uid)},
   async onLogin(u){
     try{
@@ -1567,7 +1611,7 @@ function renderInstall(){const el=$('installCard');if(!el)return;const standalon
   el.innerHTML=installEvt?'<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin:4px 0 10px">홈 화면에 아이콘으로 두고 바로 열 수 있어요. 인터넷이 없어도 열려요.</div><button class="secondary" id="installBtn">홈 화면에 설치</button>'
     :`<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin-top:4px">${ios?'Safari 아래쪽 공유 버튼 → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.':'브라우저 메뉴에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.'}</div>`;
   const b=$('installBtn');if(b)b.onclick=async()=>{installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;renderInstall()}}
-if('serviceWorker'in navigator&&!EMBED&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator&&!EMBED&&!NATIVE&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 /* ============ 스마트워치 화면 ============ */
 const isWatchDevice=()=>Math.min(window.screen?.width||9999,window.innerWidth)<=320;

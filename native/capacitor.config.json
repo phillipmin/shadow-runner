@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.phillipmin.shadowrunner",
+  "appName": "Shadow Runner",
+  "webDir": "www",
+  "server": {
+    "url": "https://phillipmin.github.io/shadow-runner/",
+    "errorPath": "index.html",
+    "allowNavigation": ["phillipmin.github.io", "*.firebaseapp.com", "*.googleapis.com"]
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}
