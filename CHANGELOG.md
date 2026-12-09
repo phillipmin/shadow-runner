@@ -4,6 +4,12 @@
 - `index.html` — 단독 실행용 (https에 올리면 실제 GPS 사용)
 - `app.html` — claude.ai 링크 게시용
 
+## v16.3 — 안드로이드 앱 다운로드 시작
+- 안드로이드 앱(APK) 공개: https://phillipmin.github.io/shadow-runner/app/shadow-runner.apk — QR 설치 안내 화면의 **[앱 다운로드]** 버튼이 켜짐
+- Firebase 안드로이드 앱 등록 설정(`google-services.json`) 적용 → 앱 전용 Google 로그인
+- 앱 버전 16.3, 새 아이콘, 화면이 꺼져도 GPS 기록
+- 앱 파일 원본 위치: `apk/` (build.py가 `docs/app/`으로 복사)
+
 ## v16.2 — 새 앱 아이콘
 - 흑백 '달리는 두 사람(나와 Shadow)' 그림을 주황 배경 + 흰 실루엣으로 바꿔 앱 대표 아이콘으로 사용
 - 적용: 브라우저 탭 아이콘, 홈 화면 아이콘(아이폰·안드로이드, 원형 잘림용 포함), 안드로이드 앱 아이콘, 설치 안내 화면, 발표용 QR 카드 가운데 로고

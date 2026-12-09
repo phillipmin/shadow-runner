@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "27753335801",
+    "project_id": "shadow-runner-2561f",
+    "storage_bucket": "shadow-runner-2561f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:27753335801:android:7202c30e5d2b5d7cd4cb28",
+        "android_client_info": {
+          "package_name": "io.github.phillipmin.shadowrunner"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "27753335801-v8nfk57oqva0ptg454rg20rllavjcej5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNphyjaHL2_leLjaFNcGyV1S5CWfh0rxk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "27753335801-v8nfk57oqva0ptg454rg20rllavjcej5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
