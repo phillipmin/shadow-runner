@@ -208,6 +208,12 @@
   .vrow{display:flex;gap:8px;margin-top:12px}.vrow button{flex:1;padding:12px 8px;font-size:14px}
   @media (prefers-reduced-motion:reduce){.pline.cad.metro::before{animation:none}}
   .frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .frow .nm.tap{cursor:pointer}.frow .nm.tap b::after{content:' ▾';color:var(--muted);font-size:12px}.frow.open .nm.tap b::after{content:' ▴'}
+  .fruns{padding:0 0 10px}.frun{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff}
+  .frun.on{border-color:var(--orange);background:var(--orange-soft)}.frun .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .frun .top b{font-variant-numeric:tabular-nums;white-space:nowrap}.frun .spl{font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .frun button{padding:8px 12px;font-size:13px;white-space:nowrap;width:auto;flex:none;margin:0}
+  .fpMsg{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--orange-soft);font-size:13px;font-weight:700}
   .frow:first-child{border-top:none}
   .frow img,.frow .ph{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--line);flex:0 0 40px}
   .ph{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;border-radius:50%}.pick img,.pick .ph{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:0 0 32px;font-size:14px}
@@ -236,7 +242,7 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v18.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v19.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -1661,7 +1667,7 @@ const Friends={list:[],reqs:[],runs:{},unsub:[],pendingCode:null,err:null,
   async profile(uid){try{const d=await this.db().collection('users').doc(uid).get();const v=d.exists?d.data():{};
       return{uid,nick:String(v.nick||'러너').slice(0,12),color:okColor(v.color),photo:/^https:\/\//.test(v.photo||'')?v.photo:''}}catch(e){return{uid,nick:'러너',color:'#7E9A6E',photo:''}}},
   async loadFriends(ids){this.list=await Promise.all(ids.map(id=>this.profile(id)));
-    await Promise.all(this.list.map(async f=>{try{const q=await this.db().collection('users').doc(f.uid).collection('shared').orderBy('start','desc').limit(6).get();const a=[];
+    await Promise.all(this.list.map(async f=>{try{const q=await this.db().collection('users').doc(f.uid).collection('shared').orderBy('start','desc').limit(10).get();const a=[];
         q.forEach(d=>{const v=d.data();try{const sm=JSON.parse(v.s).map(x=>({t:x[0],d:x[1]}));if(sm.length>1&&num(v.dist)&&num(v.dur))a.push({id:d.id,start:v.start,dist:v.dist,dur:v.dur,samples:sm})}catch(e){}});this.runs[f.uid]=a}catch(e){this.runs[f.uid]=[]}}));
     this.render()},
   publish(r){if(!Cloud.user||r.demo||r.sim)return;const ref=Cloud.me().collection('shared').doc(r.id);
@@ -1699,30 +1705,45 @@ function renderFriendPick(){const box=$('friendPick');if(!box)return;
   if(!Cloud.user){L.innerHTML='<div class="row" style="margin-top:10px"><button class="ghost" id="fpLogin">Google로 로그인하고 친구와 달리기</button></div>';$('fpLogin').onclick=()=>Cloud.signIn();return}
   if(!Friends.list.length){L.innerHTML='<div class="small" style="margin-top:8px">아직 친구가 없어요.</div><div class="row" style="margin-top:8px"><button class="ghost" id="fpAdd">친구 추가하러 가기</button></div>';$('fpAdd').onclick=()=>showTab('friends');return}
   const picks=new Set(settings.friendPicks||[]);
-  L.innerHTML=Friends.list.map(f=>{const x=friendBest(f.uid);
+  const picked=uid=>{const k=(settings.friendPicks||[]).find(x=>x.split(':')[0]===uid);return k&&(Friends.runs[uid]||[]).find(r=>r.id===k.split(':')[1])};
+  L.innerHTML=(Friends.pickMsg?`<div class="fpMsg">${esc(Friends.pickMsg)}</div>`:'')+Friends.list.map(f=>{const x=picked(f.uid)||friendBest(f.uid);
     if(!x)return`<label class="pick off"><input type="checkbox" disabled>${avatarImg(f,' style="width:32px;height:32px;border-radius:50%"')}<span>${esc(f.nick)}<small>아직 공유된 기록이 없어요</small></span></label>`;
     const k=f.uid+':'+x.id;return`<label class="pick"><input type="checkbox" data-k="${esc(k)}"${picks.has(k)?' checked':''}>${avatarImg(f,' style="width:32px;height:32px;border-radius:50%"')}<span>${esc(f.nick)}<small>${fmtDate(x.start)} · ${(x.dist/1000).toFixed(2)}km · ${fmtTime(x.dur)}</small></span></label>`}).join('');
   $('friendPickList').querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{let a=[...$('friendPickList').querySelectorAll('input:checked')].map(x=>x.dataset.k);
-    if(a.length>4){c.checked=false;a=a.filter(k=>k!==c.dataset.k);notice('친구 아바타는 최대 4명까지 고를 수 있어요.')}settings.friendPicks=a;persistSet()})}
+    if(a.length>4){c.checked=false;a=a.filter(k=>k!==c.dataset.k);notice('친구 아바타는 최대 4명까지 고를 수 있어요.')}settings.friendPicks=a;persistSet();if(Friends.pickMsg){Friends.pickMsg=null;const m=L.querySelector('.fpMsg');if(m)m.remove()}})}
 function pickedFriendRuns(){if(!Cloud.user)return[];const out=[];for(const k of settings.friendPicks||[]){const [uid,id]=k.split(':'),f=Friends.list.find(x=>x.uid===uid),x=f&&(Friends.runs[uid]||[]).find(y=>y.id===id);
     if(x)out.push({key:'f'+uid+id,uid,nick:f.nick,color:f.color,friend:true,samples:x.samples,dist:x.dist,dur:x.dur,track:[]})}return out.slice(0,4)}
 function renderFriends(){const el=$('friendsBody');if(!el)return;
   if(Cloud.status==='unavailable'){el.innerHTML=`<div class="card small">친구 기능은 공개 앱에서 Google 로그인 후 쓸 수 있어요.<br>${PUBLIC_URL}</div>`;return}
   if(!Cloud.user){el.innerHTML=`<div class="card"><div style="font-weight:800">먼저 로그인해 주세요</div><div class="small" style="margin:4px 0 10px">Google 계정으로 로그인하면 친구 코드가 생겨요.</div><button class="secondary" id="fLogin">Google 계정으로 로그인</button></div>`;$('fLogin').onclick=()=>Cloud.signIn();return}
   const reqs=Friends.reqs.map(q=>`<div class="frow">${avatarImg(q)}<div class="nm"><b>${esc(String(q.nick||'러너').slice(0,12))}</b><span class="small">친구 요청</span></div><button class="primary" data-acc="${esc(q.uid)}">수락</button><button class="ghost" data-dec="${esc(q.uid)}">거절</button></div>`).join('');
-  const fl=Friends.list.map(f=>{const x=(Friends.runs[f.uid]||[])[0];return`<div class="frow">${avatarImg(f)}<div class="nm"><b>${esc(f.nick)}</b><span class="small">${x?`최근 ${fmtDate(x.start)} · ${(x.dist/1000).toFixed(2)}km · ${fmtTime(x.dur)}`:'아직 공유된 기록 없음'}</span></div><button class="x" data-rm="${esc(f.uid)}">삭제</button></div>`}).join('');
+  const picks=new Set(settings.friendPicks||[]);
+  const fl=Friends.list.map(f=>{const a=Friends.runs[f.uid]||[],x=a[0],open=Friends.open===f.uid&&a.length;
+    const rows=open?`<div class="fruns">${a.map(r=>{const k=f.uid+':'+r.id,on=picks.has(k),sp=splitsOf(r.samples,r.dist).filter(s=>!s.partial).slice(0,6);
+      return`<div class="frun${on?' on':''}"><div class="top"><div><b>${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)}</b><div class="small">${fmtDate(r.start)} · 평균 ${fmtPace(r.dur/(r.dist/1000))}</div></div>
+        ${on?`<button class="ghost" data-frun="${esc(k)}">✓ 함께 달리는 중</button>`:`<button class="primary" data-frun="${esc(k)}">같이 달리기</button>`}</div>
+        ${sp.length?`<div class="spl">${sp.map(s=>s.k+'km '+fmtPace(s.t)).join(' · ')}</div>`:''}</div>`}).join('')}</div>`:'';
+    return`<div class="frow${open?' open':''}">${avatarImg(f)}<div class="nm${a.length?' tap':''}" data-fopen="${esc(f.uid)}"><b>${esc(f.nick)}</b><span class="small">${x?`최근 ${fmtDate(x.start)} · ${(x.dist/1000).toFixed(2)}km · ${fmtTime(x.dur)}${a.length>1?` · 기록 ${a.length}개`:''}`:'아직 공유된 기록 없음'}</span></div><button class="x" data-rm="${esc(f.uid)}">삭제</button></div>${rows}`}).join('');
   const errMsg=Cloud.codeErr||Friends.err||(!Cloud.code&&Cloud.msg)||'';
   const errBox=errMsg?`<div class="card" style="border-color:var(--orange)"><div style="font-weight:800;color:var(--orange)">친구 정보를 불러오지 못했어요</div><div class="small" style="margin:4px 0 10px">${esc(errMsg)}</div><button class="secondary" id="fRetry">다시 시도</button></div>`:'';
   el.innerHTML=errBox+`<div class="card"><div class="small">내 친구 코드</div><div class="fcode">${Cloud.code?'RUN-'+esc(Cloud.code):'<span class="small">코드 준비 중…</span>'}</div>
       <div class="row" style="margin-top:10px"><button class="secondary" id="fShare">초대 링크 보내기</button></div></div>
     <div class="card"><label for="fCode" style="margin-top:0">친구 코드로 추가</label><div class="row"><input id="fCode" placeholder="RUN-XXXXXX" autocapitalize="characters" style="flex:2"><button class="primary" id="fSend">요청</button></div></div>
     ${reqs?`<div class="card"><div style="font-weight:800">받은 요청</div>${reqs}</div>`:''}
-    <div class="card"><div style="font-weight:800">친구 ${Friends.list.length}명</div>${fl||'<div class="small" style="margin-top:6px">아직 친구가 없어요. 내 코드나 초대 링크를 보내 보세요.</div>'}</div>`;
+    <div class="card"><div style="font-weight:800">친구 ${Friends.list.length}명</div>${fl?'<div class="small" style="margin-top:2px">친구를 누르면 공유된 기록이 보여요. [같이 달리기]를 누르면 그 기록 그대로 옆에서 함께 달려요.</div>'+fl:'<div class="small" style="margin-top:6px">아직 친구가 없어요. 내 코드나 초대 링크를 보내 보세요.</div>'}</div>`;
   const rt=$('fRetry');if(rt)rt.onclick=async()=>{rt.disabled=true;rt.textContent='다시 불러오는 중…';Friends.err=null;Cloud.codeErr=null;Cloud.msg='';await Cloud.onLogin(Cloud.user);renderFriends()};
   $('fShare').onclick=()=>{if(!Cloud.code){notice('친구 코드가 아직 없어요. 위의 "다시 시도"를 눌러 주세요.');return}Friends.share()};$('fSend').onclick=()=>Friends.send($('fCode').value);
   el.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>Friends.accept(Friends.reqs.find(q=>q.uid===b.dataset.acc)));
   el.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>Friends.decline(Friends.reqs.find(q=>q.uid===b.dataset.dec)));
-  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>Friends.remove(Friends.list.find(f=>f.uid===b.dataset.rm)))}
+  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>Friends.remove(Friends.list.find(f=>f.uid===b.dataset.rm)));
+  el.querySelectorAll('[data-fopen]').forEach(b=>b.onclick=()=>{Friends.open=Friends.open===b.dataset.fopen?null:b.dataset.fopen;renderFriends()});
+  el.querySelectorAll('[data-frun]').forEach(b=>b.onclick=()=>runWithFriend(b.dataset.frun))}
+// 친구 기록 하나를 '친구 아바타'로 고르고, 목표 거리를 그 기록에 맞춘 뒤 달리기 화면으로
+function runWithFriend(k){const [uid,id]=k.split(':'),f=Friends.list.find(x=>x.uid===uid),r=f&&(Friends.runs[uid]||[]).find(x=>x.id===id);if(!r)return;
+  let a=(settings.friendPicks||[]).filter(x=>x.split(':')[0]!==uid);a.push(k);if(a.length>4)a=a.slice(-4);settings.friendPicks=a;
+  const km=r.dist/1000,std=[21.1,10,5,3,1].find(v=>km>=v*.98);settings.target=std||Math.max(.2,Math.floor(km*10)/10);persistSet();
+  Friends.pickMsg=`${f.nick}의 ${km.toFixed(2)}km 기록과 함께 달려요. 목표 거리를 ${settings.target}km로 맞췄어요. 아래 [출발]을 누르세요!`;
+  renderHome();showTab('home');setTimeout(()=>{const c=$('friendPick');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})},50)}
 window.addEventListener('hashchange',()=>{Friends.checkHash();Room.checkHash()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&S&&!S.finishing){try{S.wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 
