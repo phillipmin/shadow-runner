@@ -64,6 +64,8 @@
   .tag.a{background:var(--line);color:var(--ink)}
   .small{font-size:12px;color:var(--muted)}
   .hidden,[hidden]{display:none!important}
+  body:not(.research-on) .research{display:none!important}body.research-on .noResearch{display:none!important}
+  details.card>summary{list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary::after{content:' ▾';color:var(--muted)}details.card[open]>summary::after{content:' ▴'}
   .x{background:none;border:none;color:var(--muted);width:auto;padding:6px 8px;font-size:13px}
   nav.tabs{display:flex;gap:6px;margin-top:12px}
   nav.tabs button{background:transparent;color:var(--muted);padding:8px 10px;width:auto;font-size:14px}
@@ -220,14 +222,14 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.5</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v17.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
   <button data-tab="home" class="on">달리기</button>
   <button data-tab="history">기록</button>
   <button data-tab="friends">친구<span class="tag" id="reqBadge" hidden></span></button>
-  <button data-tab="settings">설정·연구</button>
+  <button data-tab="settings">설정</button>
 </nav>
 
 <!-- HOME / SETUP -->
@@ -243,16 +245,20 @@
     <div class="small" style="color:#cfc9c0;margin-bottom:12px">'데모 트랙'에 6분/km 페이스의 과거 기록 1개를 만들고, 가상 위치로 바로 레이스해볼 수 있어요.</div>
     <button class="primary" id="demoBtn">데모 Shadow로 체험하기</button>
   </div>
-  <label>조건</label>
+  <div id="condBox" class="research">
+  <label>조건 (연구)</label>
   <div class="seg" id="condSeg">
     <button data-c="B" class="on b">B · Shadow Race</button>
     <button data-c="A">A · 일반 러닝</button>
   </div>
   <p class="small" id="condDesc"></p>
+  </div>
 
   <input id="course" type="hidden" value="자유 코스"><datalist id="courseList"></datalist>
   <label>목표 거리</label>
-  <div class="seg" id="distSeg"><button data-d="1">1km</button><button data-d="3">3km</button><button data-d="5">5km</button><button data-d="10">10km</button><button data-d="21.1">하프</button></div>
+  <div class="seg" id="distSeg"><button data-d="1">1km</button><button data-d="3">3km</button><button data-d="5">5km</button><button data-d="10">10km</button><button data-d="21.1">하프</button><button data-d="custom" id="distCustom">직접</button></div>
+  <div id="targetBox" hidden><label for="target">목표 거리 (km)</label>
+  <input id="target" type="number" inputmode="decimal" min="0.2" step="0.1" value="5"></div>
 
   <div id="shadowPick">
     <label for="shadowSel">Shadow (과거의 나)</label>
@@ -283,12 +289,8 @@
     <label style="font-weight:600"><input type="checkbox" id="liveOn" style="width:auto"> 실시간 함께 달리기 (claude.ai 링크 전용)</label>
   </div>
 
-  <label for="target">목표 거리 직접 입력 (km)</label>
-  <input id="target" type="number" inputmode="decimal" min="0.2" step="0.1" value="5">
-
   <div style="height:16px"></div>
   <button class="primary" id="startBtn">출발</button>
-  <div style="text-align:center"><button class="wlink" id="watchPreviewBtn">⌚ 스마트워치 화면 미리보기</button></div>
   <p class="small" id="simNote" style="text-align:center"></p>
 </section>
 
@@ -315,12 +317,6 @@
 <!-- SETTINGS -->
 <section id="tab-settings" class="hidden">
   <div class="card" id="installCard" hidden></div>
-  <h2>연결 점검</h2>
-  <div class="card">
-    <div class="small">로그인·저장·친구·레이스·위치·소리가 제대로 되는지 한 번에 검사해요. 문제가 있으면 이유와 해결 방법을 알려줘요.</div>
-    <div style="height:10px"></div><button class="secondary" id="diagBtn">연결 점검 시작</button>
-    <div id="diagOut" style="margin-top:10px"></div>
-  </div>
   <h2>계정과 개인정보</h2>
   <div class="card">
     <div class="small"><a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침·이용약관 보기</a></div>
@@ -342,7 +338,7 @@
     <input id="nick" maxlength="12" placeholder="예: 새벽러너">
     <label for="avatarColor">아바타 색 (다른 러너 화면에서의 내 색)</label>
     <select id="avatarColor"><option value="#F5532D">주황</option><option value="#3B82C4">파랑</option><option value="#4E9A5B">초록</option><option value="#8A5CC2">보라</option><option value="#D9A21B">노랑</option><option value="#D9487D">분홍</option></select>
-    <p class="small">프로필 사진은 이 기기에만 저장되고 다른 러너에게 전송되지 않아요.</p>
+    <p class="small">여기서 고른 사진은 이 기기의 3D 화면에만 쓰이고 전송되지 않아요. 친구·레이스 화면에는 Google 프로필 사진이 보여요.</p>
   </div>
   <h2>음성 코치</h2>
   <div class="card">
@@ -351,7 +347,7 @@
     <label for="vGender">목소리</label>
     <select id="vGender"><option value="auto">말투에 맞게 자동</option><option value="f">여성</option><option value="m">남성</option></select>
     <label for="vEngine">음성 엔진</label>
-    <select id="vEngine"><option value="pack">자연스러운 음성 (추천 · Google 고품질 녹음)</option><option value="device">휴대폰 기본 음성 (인터넷 없이)</option><option value="claude">Claude 음성 (claude.ai 링크 · Chrome/PC)</option></select>
+    <select id="vEngine"><option value="pack">자연스러운 음성 (추천 · Google 고품질 녹음)</option><option value="device">휴대폰 기본 음성 (인터넷 없이)</option><option value="claude" class="embedOnly">Claude 음성 (claude.ai 링크 · Chrome/PC)</option></select>
     <label for="vRate">말 빠르기 <span id="vRateVal"></span></label>
     <input id="vRate" type="range" min="0.9" max="1.2" step="0.05" value="1">
     <div class="vrow"><button class="secondary" id="vTest">미리 듣기</button><button class="ghost" id="mTest">메트로놈 듣기</button></div>
@@ -361,15 +357,9 @@
     <select id="cadTarget"><option value="auto">자동 (초반 내 리듬 기준)</option></select>
     <p class="small">케이던스는 1분당 걸음 수(spm)예요. 휴대폰 움직임 센서로 재고, 센서를 쓸 수 없으면 속도로 추정해요.</p>
   </div>
-  <h2>연구 설정</h2>
+  <h2>달리기</h2>
   <div class="card">
-    <label for="screenMode" style="margin-top:0">화면 모드</label>
-    <select id="screenMode"><option value="auto">자동 (작은 화면이면 워치 화면)</option><option value="phone">휴대폰</option><option value="watch">스마트워치</option></select>
-    <label for="wshape">워치 미리보기 모양</label>
-    <select id="wshape"><option value="round">원형 (Galaxy Watch · Pixel Watch)</option><option value="square">사각형 (Apple Watch형)</option></select>
-    <label for="pid">참가자 ID</label>
-    <input id="pid" placeholder="예: P01">
-    <label for="cueEvery">음성 안내 간격</label>
+    <label for="cueEvery" style="margin-top:0">음성 안내 간격</label>
     <select id="cueEvery">
       <option value="0">끄기</option><option value="30">30초</option><option value="60" selected>1분</option><option value="120">2분</option><option value="300">5분</option>
     </select>
@@ -379,25 +369,43 @@
     <select id="saver"><option value="auto">자동 (배터리 25% 이하일 때)</option><option value="on">항상 켜기</option><option value="off">끄기</option></select>
     <p class="small">절전 모드에서는 3D 화면을 덜 자주, 낮은 해상도로 그려 배터리를 아껴요.</p>
   </div>
-  <h2>GPS 시뮬레이션 (테스트용)</h2>
-  <div class="card">
-    <label style="margin-top:0"><input type="checkbox" id="simOn" style="width:auto"> 실제 GPS 대신 가상 위치 사용</label>
-    <label for="simPace">가상 페이스 (분/km)</label>
-    <input id="simPace" type="number" step="0.1" value="6.0">
-    <label for="simSpeedup">시간 배속</label>
-    <select id="simSpeedup"><option value="1">1×</option><option value="10" selected>10×</option><option value="30">30×</option></select>
-    <p class="small">실내/PC에서 기능을 확인할 때 사용합니다. 시뮬레이션 기록에는 표시가 붙습니다.</p>
-  </div>
   <h2>데이터</h2>
   <div class="card">
     <div class="row">
-      <button class="secondary" id="exportCsv">CSV 내보내기</button>
+      <button class="secondary research" id="exportCsv">CSV 내보내기</button>
       <button class="ghost" id="exportJson">JSON 백업</button>
     </div>
     <div style="height:10px"></div>
     <label class="btn ghost" style="text-align:center;margin:0">JSON 가져오기<input type="file" id="importJson" accept="application/json" class="hidden"></label>
-    <p class="small">모든 데이터는 이 기기의 브라우저에만 저장됩니다. 정기적으로 백업하세요.</p>
+    <p class="small" id="dataNote"></p>
   </div>
+  <h2>연구 참여</h2>
+  <div class="card">
+    <label style="margin-top:0"><input type="checkbox" id="researchOn" style="width:auto"> 연구 참여 모드</label>
+    <p class="small">연구 실험에 참여하는 경우에만 켜요. 조건(A·B) 선택, 참가자 ID, 달리기 후 설문, CSV 내보내기가 나타나요.</p>
+    <div class="research"><label for="pid">참가자 ID</label>
+    <input id="pid" placeholder="예: P01"></div>
+  </div>
+  <h2>문제 해결</h2>
+  <div class="card">
+    <div class="small">로그인·저장·친구·레이스·위치·소리가 제대로 되는지 한 번에 검사해요. 문제가 있으면 이유와 해결 방법을 알려줘요.</div>
+    <div style="height:10px"></div><button class="secondary" id="diagBtn">연결 점검 시작</button>
+    <div id="diagOut" style="margin-top:10px"></div>
+  </div>
+  <details class="card" id="devOpts">
+    <summary style="font-weight:800;cursor:pointer">개발자 옵션 (테스트용)</summary>
+    <p class="small">개발·발표용 기능이에요. 실제로 달릴 때는 <b>GPS 시뮬레이션을 꼭 꺼 주세요.</b></p>
+    <label style="margin-top:8px"><input type="checkbox" id="simOn" style="width:auto"> GPS 시뮬레이션 (실제 GPS 대신 가상 위치)</label>
+    <label for="simPace">가상 페이스 (분/km)</label>
+    <input id="simPace" type="number" step="0.1" value="6.0">
+    <label for="simSpeedup">시간 배속 (실시간 레이스에서는 항상 1×)</label>
+    <select id="simSpeedup"><option value="1">1×</option><option value="10" selected>10×</option><option value="30">30×</option></select>
+    <label for="screenMode">화면 모드</label>
+    <select id="screenMode"><option value="auto">자동 (작은 화면이면 워치 화면)</option><option value="phone">휴대폰</option><option value="watch">스마트워치</option></select>
+    <label for="wshape">워치 미리보기 모양</label>
+    <select id="wshape"><option value="round">원형 (Galaxy Watch · Pixel Watch)</option><option value="square">사각형 (Apple Watch형)</option></select>
+    <div style="height:10px"></div><button class="ghost" id="watchPreviewBtn">⌚ 스마트워치 화면 미리보기</button>
+  </details>
 </section>
 
 <!-- SUMMARY + SURVEY -->
@@ -405,12 +413,15 @@
   <p class="eyebrow" style="margin-top:18px">RUN COMPLETE</p>
   <div class="card accent" id="sumCard"></div>
   <button class="ghost" id="shareBtn" hidden>같은 코스 러너에게 이 기록 공유</button>
+  <div class="research" id="surveyBox">
   <h2>운동 직후 설문</h2>
   <p class="sub">솔직하게 응답해주세요. (1 = 전혀 아니다, 5 = 매우 그렇다)</p>
   <div id="survey"></div>
   <button class="primary" id="saveSurvey">저장</button>
   <div style="height:8px"></div>
   <button class="ghost" id="skipSurvey">설문 건너뛰기</button>
+  </div>
+  <button class="primary noResearch" id="sumDone">확인</button>
 </section>
 
 <div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="box"><p id="modalMsg"></p>
@@ -497,7 +508,9 @@ const LS_RUNS='sr.runs.v1', LS_SET='sr.settings.v1';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){notice('저장 실패: 브라우저 저장 공간을 사용할 수 없습니다. JSON 백업으로 기록을 보관하세요.');return false}};
 let runs=load(LS_RUNS,[]);
-let settings=Object.assign({vPack:'friend',vGender:'auto',vEngine:'pack',vRate:1,cadCoach:true,cadTarget:'auto',pacer:'auto',ghosts:true,live:false,nick:'',color:'#F5532D',photoPos:'head',view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5,autoPause:true,saver:'auto'},load(LS_SET,{}));
+let settings=Object.assign({vPack:'friend',vGender:'auto',vEngine:'pack',vRate:1,cadCoach:true,cadTarget:'auto',pacer:'auto',ghosts:true,live:false,nick:'',color:'#F5532D',photoPos:'head',view:'3d',pid:'',cueEvery:60,cueLead:true,simOn:EMBED||!('geolocation'in navigator),simPace:6,simSpeedup:10,cond:'B',lastCourse:'',target:5,autoPause:true,saver:'auto',research:false},load(LS_SET,{}));
+if(!settings.research)settings.cond='B'; // 연구 참여 모드가 아니면 항상 Shadow Race
+if(!EMBED&&settings.vEngine==='claude')settings.vEngine='pack';
 const persistRuns=()=>save(LS_RUNS,runs);
 const persistSet=()=>save(LS_SET,settings);
 if(!settings.vEngine2){settings.vEngine='pack';settings.vEngine2=true;persistSet()} // v11: 고품질 음성을 기본으로
@@ -542,14 +555,15 @@ function renderHome(){
   $('condDesc').textContent=settings.cond==='B'?'달리는 중 과거의 나와의 거리 차이를 실시간으로 보여줍니다.':'비교 없이 기록만 측정하고, 운동 후에 확인합니다. (연구 통제 조건)';
   $('shadowPick').classList.toggle('hidden',settings.cond!=='B');
   $('course').value=FREE_COURSE;$('target').value=settings.target;
-  document.querySelectorAll('#distSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===+settings.target));
+  {const std=[1,3,5,10,21.1].includes(+settings.target);document.querySelectorAll('#distSeg button').forEach(b=>b.classList.toggle('on',b.dataset.d==='custom'?!std:+b.dataset.d===+settings.target));
+   $('distCustom').textContent=std?'직접':settings.target+'km';$('targetBox').hidden=std}
   renderShadowOptions();
   $('pacerSel').innerHTML='<option value="off">없음</option><option value="auto">자동 (Shadow 추월 후 등장, 추월할 때마다 10초씩 빨라짐)</option>'+PACE_OPTS.map(p=>`<option value="${p}">${fmtPace(p)} /km 고정</option>`).join('');
   $('pacerSel').value=settings.pacer;
   $('pacerHint').textContent=settings.pacer==='auto'?'Shadow를 추월하면 내 평균보다 10초 빠른 페이스메이커가 나타나요. 추월할 때마다 10초씩 빨라져요 (7\'50" ~ 3\'00" 범위).':settings.pacer==='off'?'':'처음부터 이 페이스로 함께 달려요.';
   $('ghostsOn').checked=!!settings.ghosts;$('liveOn').checked=!!settings.live;renderMP();if(typeof renderFriendPick==='function')renderFriendPick();
   $('demoCard').classList.toggle('hidden',runs.some(r=>r.course==='데모 코스'));
-  $('simNote').textContent=settings.simOn?'⚠ GPS 시뮬레이션 모드 (설정에서 끌 수 있어요)':'';
+  $('simNote').textContent=settings.simOn?'⚠ GPS 시뮬레이션 모드예요. 실제로 달릴 땐 설정 → 개발자 옵션에서 꺼 주세요.':'';
 }
 const FREE_COURSE='자유 코스';
 /* Shadow 후보: 코스와 상관없이 모든 내 기록. 목표 거리의 80% 이상 달린 기록을 앞에, 그중 가장 빠른 것에 ★ */
@@ -566,7 +580,8 @@ function renderShadowOptions(){
   $('shadowHint').textContent=cands.length?(fit.length?'목표 거리만큼 달린 가장 최근 기록이 기본 선택돼요. 어디서 달렸든 상관없어요.':'목표 거리보다 짧은 기록뿐이에요. Shadow가 먼저 멈출 수 있어요.'):'첫 기록이 다음 러닝의 Shadow가 됩니다. 이번엔 기록만 측정해요.';
 }
 document.querySelectorAll('#condSeg button').forEach(b=>b.onclick=()=>{settings.cond=b.dataset.c;persistSet();renderHome()});
-document.querySelectorAll('#distSeg button').forEach(b=>b.onclick=()=>{settings.target=+b.dataset.d;persistSet();renderHome()});
+document.querySelectorAll('#distSeg button').forEach(b=>b.onclick=()=>{if(b.dataset.d==='custom'){$('targetBox').hidden=false;$('distCustom').classList.add('on');document.querySelectorAll('#distSeg button:not(#distCustom)').forEach(x=>x.classList.remove('on'));$('target').focus();return}
+  settings.target=+b.dataset.d;persistSet();renderHome()});
 $('target').addEventListener('change',()=>{settings.target=Math.max(.2,+$('target').value||5);persistSet();renderHome()});
 const PACE_OPTS=[];for(let p=470;p>=180;p-=10)PACE_OPTS.push(p);
 $('pacerSel').onchange=()=>{settings.pacer=$('pacerSel').value;persistSet();renderHome()};
@@ -575,15 +590,16 @@ $('liveOn').onchange=()=>{settings.live=$('liveOn').checked;persistSet();renderM
 
 /* ============ settings ============ */
 function bindSettings(){
-  $('nick').value=settings.nick||'';$('avatarColor').value=settings.color;$('photoPos').value=settings.photoPos;$('photoPrev').src=photoURL||'data:,';
+  $('nick').value=settings.nick||'';$('avatarColor').value=settings.color;$('photoPos').value=settings.photoPos;$('photoPrev').src=photoURL||photoFallback();
   $('screenMode').value=settings.screen||'auto';$('wshape').value=settings.wshape||'round';
-  $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;$('autoPause').checked=settings.autoPause!==false;$('saver').value=settings.saver||'auto';
+  $('pid').value=settings.pid;$('cueEvery').value=settings.cueEvery;$('cueLead').checked=settings.cueLead;$('autoPause').checked=settings.autoPause!==false;$('researchOn').checked=!!settings.research;document.body.classList.toggle('research-on',!!settings.research);
+  if(!EMBED)document.querySelectorAll('.embedOnly').forEach(o=>o.remove());if(settings.simOn)$('devOpts').open=true;renderDataNote();$('saver').value=settings.saver||'auto';
   $('simOn').checked=settings.simOn;$('simPace').value=settings.simPace;$('simSpeedup').value=settings.simSpeedup;
-  const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;settings.autoPause=$('autoPause').checked;settings.saver=$('saver').value;
+  const upd=()=>{settings.pid=$('pid').value.trim();settings.cueEvery=+$('cueEvery').value;settings.cueLead=$('cueLead').checked;settings.autoPause=$('autoPause').checked;settings.research=$('researchOn').checked;if(!settings.research)settings.cond='B';document.body.classList.toggle('research-on',settings.research);settings.saver=$('saver').value;
     settings.simOn=$('simOn').checked;settings.simPace=+$('simPace').value||6;settings.simSpeedup=+$('simSpeedup').value;
     settings.nick=$('nick').value.trim().slice(0,12);settings.color=$('avatarColor').value;if(Cloud.user)Cloud.saveProfile();settings.photoPos=$('photoPos').value;applyPhoto();
     settings.screen=$('screenMode').value;settings.wshape=$('wshape').value;persistSet();renderHome();applyScreenMode()};
-  ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','autoPause','saver','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
+  ['nick','avatarColor','photoPos','screenMode','wshape','pid','cueEvery','cueLead','autoPause','researchOn','saver','simOn','simPace','simSpeedup'].forEach(id=>$(id).addEventListener('change',upd));
 }
 
 /* ============ 음성 코치 ============ */
@@ -1199,15 +1215,15 @@ $('saveSurvey').onclick=async()=>{
   const r=runs.find(x=>x.id===curRec.id);if(r){r.survey={...answers,at:Date.now()};persistRuns();Cloud.saveRun(r)}
   showTab('history');
 };
-$('skipSurvey').onclick=()=>showTab('history');
+$('skipSurvey').onclick=()=>showTab('history');$('sumDone').onclick=()=>showTab('history');
 
 /* ============ history ============ */
 function renderHistory(){
   const list=runs.slice().sort((a,b)=>b.start-a.start);
   $('historyList').innerHTML=list.length?list.map(r=>`<div class="card"><div class="list-item"><div>
-      <div style="font-weight:800">${esc(r.course)} <span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>${r.sim?'<span class="tag a">SIM</span>':''}${r.survey&&!r.survey.partial?'':`<span class="tag a">${r.survey?'워치 설문만 응답':'설문 미응답'}</span>`}</div>
+      <div style="font-weight:800">${esc(r.course)} ${settings.research||r.cond==='A'?`<span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>`:''}${r.sim?'<span class="tag a">SIM</span>':''}${r.survey&&!r.survey.partial||!settings.research?'':`<span class="tag a">${r.survey?'워치 설문만 응답':'설문 미응답'}</span>`}</div>
       <div class="meta">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} · ${fmtPace(r.dur/(r.dist/1000||1))}${r.finalGap!=null?` · vs Shadow ${r.finalGap>=0?'+':''}${r.finalGap}m`:''}</div></div>
-      <div>${r.survey&&!r.survey.partial?'':`<button class="x" data-survey="${r.id}">설문</button>`}${MP.db&&r.track?.length>1?(isShared(r.id)?`<button class="x" data-unshare="${r.id}">공유 취소</button>`:`<button class="x" data-share="${r.id}">공유</button>`):''}${Cloud.user&&!r.demo&&!r.sim?`<button class="x" data-hide="${r.id}">${r.hideFriends?'친구에게 보이기':'친구에게 숨기기'}</button>`:''}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
+      <div>${r.survey&&!r.survey.partial||!settings.research?'':`<button class="x" data-survey="${r.id}">설문</button>`}${MP.db&&r.track?.length>1?(isShared(r.id)?`<button class="x" data-unshare="${r.id}">공유 취소</button>`:`<button class="x" data-share="${r.id}">공유</button>`):''}${Cloud.user&&!r.demo&&!r.sim?`<button class="x" data-hide="${r.id}">${r.hideFriends?'친구에게 보이기':'친구에게 숨기기'}</button>`:''}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
     :'<p class="sub">아직 기록이 없습니다. 첫 러닝을 시작해보세요!</p>';
   $('historyList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await ask('이 기록을 삭제할까요? 되돌릴 수 없습니다.',{yes:'삭제',no:'취소'})){runs=runs.filter(r=>r.id!==b.dataset.del);persistRuns();Cloud.deleteRun(b.dataset.del);renderHistory()}});
   $('historyList').querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRun(runs.find(r=>r.id===b.dataset.share)));
@@ -1309,7 +1325,7 @@ $('photoIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)retu
     const cv=document.createElement('canvas');cv.width=cv.height=192;const s=Math.min(img.width,img.height);cv.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,192,192);
     photoURL=cv.toDataURL('image/jpeg',.85);try{localStorage.setItem(LS_PHOTO,photoURL)}catch{}$('photoPrev').src=photoURL;applyPhoto();URL.revokeObjectURL(img.src)};
   img.onerror=()=>notice('이미지를 읽을 수 없어요. JPG나 PNG 사진을 골라주세요.');img.src=URL.createObjectURL(f)};
-$('photoDel').onclick=()=>{photoURL=null;try{localStorage.removeItem(LS_PHOTO)}catch{}$('photoPrev').src='data:,';applyPhoto()};
+$('photoDel').onclick=()=>{photoURL=null;try{localStorage.removeItem(LS_PHOTO)}catch{}$('photoPrev').src=photoFallback();applyPhoto()};
 
 /* ============ 멀티플레이: 공유 기록(db) · 실시간 함께 달리기(room) ============ */
 const MP={db:null,room:null,user:null,uid:null,shared:[],mine:null,named:null,peers:[],lastPres:0,state:'loading'};
@@ -1434,7 +1450,14 @@ const Cloud={status:'loading',user:null,auth:null,db:null,count:0,msg:'',
     for(let i=0;i<8;i++){let c='';for(let k=0;k<6;k++)c+=A[Math.floor(Math.random()*A.length)];
       try{await this.db.collection('friendCodes').doc(c).set({uid:this.user.uid});await this.me().set({friendCode:c,updatedAt:Date.now()},{merge:true});this.code=c;this.codeErr=null;return c}catch(e){this.codeErr=fbErr(e,'친구 코드를 만들지 못했어요.')}}return null},
   saveProfile(){if(this.user)this.me().set({nick:(settings.nick||'러너').slice(0,12),color:settings.color,updatedAt:Date.now()},{merge:true}).catch(()=>{})}};
-function renderAccount(){setTimeout(()=>{if(!S)renderFriendPick()},0);
+function renderDataNote(){const el=$('dataNote');if(!el)return;
+  el.textContent=Cloud.user?'로그인돼 있어서 기록이 내 Google 계정(클라우드)에 자동 저장돼요. 휴대폰을 바꿔도 그대로예요. (시뮬레이션·데모 기록은 이 기기에만 저장)'
+    :Cloud.status==='unavailable'?'이 화면에서는 기록이 이 기기에만 저장돼요. 공개 앱에서 로그인하면 클라우드에 저장돼요.'
+    :'지금은 기록이 이 기기에만 저장돼요. 달리기 탭에서 Google로 로그인하면 클라우드에 자동 저장돼요.'}
+function photoFallback(){const n=String(settings.nick||(Cloud.user&&Cloud.user.displayName)||'나').trim().slice(0,1),c=okColor(settings.color||'#F5532D');
+  if(Cloud.user&&/^https:\/\//.test(Cloud.user.photoURL||''))return Cloud.user.photoURL;
+  return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" fill="${c}"/><text x="36" y="47" font-size="30" font-weight="800" text-anchor="middle" fill="#fff" font-family="sans-serif">${esc(n)}</text></svg>`)}
+function renderAccount(){renderDataNote();if($('photoPrev')&&!photoURL)$('photoPrev').src=photoFallback();setTimeout(()=>{if(!S)renderFriendPick()},0);
   const el=$('acctCard');if(!el)return;const c=Cloud,m=c.msg?`<div class="small" style="margin-top:8px;color:var(--orange)">${esc(c.msg)}</div>`:'';
   if(c.status==='unavailable')el.innerHTML=`<div style="font-weight:800">Google 로그인 · 클라우드 저장</div><div class="small" style="margin-top:4px">이 화면에서는 기록이 이 기기에만 저장돼요. 로그인해서 어느 기기에서든 내 기록과 달리려면 공개 앱에서 열어주세요.</div><div class="small" style="margin-top:6px;word-break:break-all">${PUBLIC_URL}</div>`;
   else if(c.status==='loading')el.innerHTML='<div class="small">계정 확인 중…</div>';
