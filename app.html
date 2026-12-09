@@ -183,7 +183,7 @@
 </style>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.1</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v15.2</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -3099,8 +3099,10 @@ const Cloud = {
         await this.db.collection("friendCodes").doc(c).set({ uid: this.user.uid });
         await this.me().set({ friendCode: c, updatedAt: Date.now() }, { merge: true });
         this.code = c;
+        this.codeErr = null;
         return c;
       } catch (e) {
+        this.codeErr = fbErr(e, "친구 코드를 만들지 못했어요.");
       }
     }
     return null;
@@ -3245,6 +3247,7 @@ const Friends = {
   runs: {},
   unsub: [],
   pendingCode: null,
+  err: null,
   db() {
     return Cloud.db;
   },
@@ -3259,13 +3262,18 @@ const Friends = {
       q.forEach((d) => a.push(__spreadValues({ uid: d.id }, d.data())));
       this.reqs = a;
       this.render();
-    }, () => {
+    }, (e) => {
+      this.err = fbErr(e, "받은 친구 요청을 불러오지 못했어요.");
+      this.render();
     }));
     this.unsub.push(db.collection("users").doc(me).collection("friends").onSnapshot(async (q) => {
       const ids = [];
       q.forEach((d) => ids.push(d.id));
+      this.err = null;
       await this.loadFriends(ids);
-    }, () => {
+    }, (e) => {
+      this.err = fbErr(e, "친구 목록을 불러오지 못했어요.");
+      this.render();
     }));
     this.tryPending();
   },
@@ -3483,8 +3491,26 @@ function renderFriends() {
     const x = (Friends.runs[f.uid] || [])[0];
     return '<div class="frow">'.concat(avatarImg(f), '<div class="nm"><b>').concat(esc(f.nick), '</b><span class="small">').concat(x ? "최근 ".concat(fmtDate(x.start), " · ").concat((x.dist / 1e3).toFixed(2), "km · ").concat(fmtTime(x.dur)) : "아직 공유된 기록 없음", '</span></div><button class="x" data-rm="').concat(esc(f.uid), '">삭제</button></div>');
   }).join("");
-  el.innerHTML = '<div class="card"><div class="small">내 친구 코드</div><div class="fcode">RUN-'.concat(esc(Cloud.code || "……"), '</div>\n      <div class="row" style="margin-top:10px"><button class="secondary" id="fShare">초대 링크 보내기</button></div></div>\n    <div class="card"><label for="fCode" style="margin-top:0">친구 코드로 추가</label><div class="row"><input id="fCode" placeholder="RUN-XXXXXX" autocapitalize="characters" style="flex:2"><button class="primary" id="fSend">요청</button></div></div>\n    ').concat(reqs ? '<div class="card"><div style="font-weight:800">받은 요청</div>'.concat(reqs, "</div>") : "", '\n    <div class="card"><div style="font-weight:800">친구 ').concat(Friends.list.length, "명</div>").concat(fl || '<div class="small" style="margin-top:6px">아직 친구가 없어요. 내 코드나 초대 링크를 보내 보세요.</div>', "</div>");
-  $("fShare").onclick = () => Friends.share();
+  const errMsg = Cloud.codeErr || Friends.err || !Cloud.code && Cloud.msg || "";
+  const errBox = errMsg ? '<div class="card" style="border-color:var(--orange)"><div style="font-weight:800;color:var(--orange)">친구 정보를 불러오지 못했어요</div><div class="small" style="margin:4px 0 10px">'.concat(esc(errMsg), '</div><button class="secondary" id="fRetry">다시 시도</button></div>') : "";
+  el.innerHTML = errBox + '<div class="card"><div class="small">내 친구 코드</div><div class="fcode">'.concat(Cloud.code ? "RUN-" + esc(Cloud.code) : '<span class="small">코드 준비 중…</span>', '</div>\n      <div class="row" style="margin-top:10px"><button class="secondary" id="fShare">초대 링크 보내기</button></div></div>\n    <div class="card"><label for="fCode" style="margin-top:0">친구 코드로 추가</label><div class="row"><input id="fCode" placeholder="RUN-XXXXXX" autocapitalize="characters" style="flex:2"><button class="primary" id="fSend">요청</button></div></div>\n    ').concat(reqs ? '<div class="card"><div style="font-weight:800">받은 요청</div>'.concat(reqs, "</div>") : "", '\n    <div class="card"><div style="font-weight:800">친구 ').concat(Friends.list.length, "명</div>").concat(fl || '<div class="small" style="margin-top:6px">아직 친구가 없어요. 내 코드나 초대 링크를 보내 보세요.</div>', "</div>");
+  const rt = $("fRetry");
+  if (rt) rt.onclick = async () => {
+    rt.disabled = true;
+    rt.textContent = "다시 불러오는 중…";
+    Friends.err = null;
+    Cloud.codeErr = null;
+    Cloud.msg = "";
+    await Cloud.onLogin(Cloud.user);
+    renderFriends();
+  };
+  $("fShare").onclick = () => {
+    if (!Cloud.code) {
+      notice('친구 코드가 아직 없어요. 위의 "다시 시도"를 눌러 주세요.');
+      return;
+    }
+    Friends.share();
+  };
   $("fSend").onclick = () => Friends.send($("fCode").value);
   el.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => Friends.accept(Friends.reqs.find((q) => q.uid === b.dataset.acc)));
   el.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => Friends.decline(Friends.reqs.find((q) => q.uid === b.dataset.dec)));
