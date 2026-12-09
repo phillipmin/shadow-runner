@@ -64,6 +64,20 @@
   .tag.a{background:var(--line);color:var(--ink)}
   .small{font-size:12px;color:var(--muted)}
   .hidden,[hidden]{display:none!important}
+  /* 기록 상세 */
+  .dt{font-weight:800;margin-bottom:6px}
+  .detmap{position:relative;height:280px;border-radius:12px;overflow:hidden;background:#EFE9DF;margin-top:4px}.detmap canvas{width:100%;height:100%;display:block}
+  .detmap .small{position:absolute;left:0;right:0;top:45%;text-align:center}
+  .legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .legend .ramp{display:inline-block;width:70px;height:8px;border-radius:4px;background:linear-gradient(90deg,#F9B79F,#B8321A)}
+  .legend .dash{display:inline-block;width:22px;border-top:3px dashed #2E2D33;vertical-align:middle;opacity:.6}
+  .chartwrap{position:relative;margin-top:8px}.chartwrap canvas{width:100%;height:180px;display:block;touch-action:pan-y}
+  .ctip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;font-weight:700;padding:5px 8px;border-radius:8px;white-space:nowrap;transform:translateX(-50%)}
+  .split{display:grid;grid-template-columns:44px 52px 1fr 92px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .split:last-child{border-bottom:none}.split b{font-variant-numeric:tabular-nums}
+  .split .bar{height:12px;border-radius:0 4px 4px 0;background:#F9A487}.split.best .bar{background:#D9441F}
+  .split .vs{font-size:12px;text-align:right;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+  .list-item .open{cursor:pointer;flex:1}.list-item .open .meta::after{content:' ›';font-weight:800}
   body:not(.research-on) .research{display:none!important}body.research-on .noResearch{display:none!important}
   details.card>summary{list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary::after{content:' ▾';color:var(--muted)}details.card[open]>summary::after{content:' ▴'}
   .x{background:none;border:none;color:var(--muted);width:auto;padding:6px 8px;font-size:13px}
@@ -222,7 +236,7 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v17.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v18.0</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -408,6 +422,31 @@
   </details>
 </section>
 
+<!-- RUN DETAIL -->
+<section id="tab-detail" class="hidden">
+  <button class="x" id="detBack" style="margin-top:14px">← 기록 목록</button>
+  <div class="card accent" id="detHead"></div>
+  <div class="card">
+    <div class="dt">달린 경로</div>
+    <div class="detmap"><canvas id="detMap"></canvas><div class="small" id="detMapMsg"></div></div>
+    <div class="legend"><span>느림</span><i class="ramp"></i><span>빠름</span><span id="detMapSh"> · <i class="dash"></i> Shadow 경로</span></div>
+  </div>
+  <div class="card" id="detGapCard">
+    <div class="dt">Shadow와의 거리 차이</div>
+    <div class="small">위쪽(주황) = 내가 앞섬 · 아래쪽(파랑) = Shadow가 앞섬 · ● 역전 지점. 그래프를 누르거나 문질러 보세요.</div>
+    <div class="chartwrap"><canvas id="detGap"></canvas><div class="ctip" id="detGapTip" hidden></div></div>
+  </div>
+  <div class="card">
+    <div class="dt">1km 구간 기록</div>
+    <div class="small" id="detSplitNote"></div>
+    <div id="detSplits"></div>
+  </div>
+  <div class="card" id="detEleCard">
+    <div class="dt">고도</div>
+    <div class="chartwrap"><canvas id="detEle" style="height:110px"></canvas><div class="ctip" id="detEleTip" hidden></div></div>
+  </div>
+</section>
+
 <!-- SUMMARY + SURVEY -->
 <section id="tab-summary" class="hidden">
   <p class="eyebrow" style="margin-top:18px">RUN COMPLETE</p>
@@ -421,6 +460,7 @@
   <div style="height:8px"></div>
   <button class="ghost" id="skipSurvey">설문 건너뛰기</button>
   </div>
+  <button class="ghost" id="sumDetail" style="margin-top:4px">📈 자세히 보기 (경로 · 구간 · Shadow 그래프)</button>
   <button class="primary noResearch" id="sumDone">확인</button>
 </section>
 
@@ -540,7 +580,7 @@ function distAt(samples,t){
 
 /* ============ tabs ============ */
 function showTab(name){
-  ['home','history','friends','room','settings','summary'].forEach(n=>$('tab-'+n).classList.toggle('hidden',n!==name));
+  ['home','history','friends','room','settings','summary','detail'].forEach(n=>$('tab-'+n).classList.toggle('hidden',n!==name));
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
   if(name==='history')renderHistory();
   if(name==='friends')renderFriends();
@@ -1157,12 +1197,13 @@ async function finishRun(reached){
   clearInterval(S.tick);cancelAnimationFrame(MV.raf);Metro.stop();Cad.stop();$('run').classList.remove('closing','flash');S.stopLoc?.();try{S.wake?.release()}catch{}
   const t=S.elapsed;S.samples.push({t:+t.toFixed(1),d:+S.dist.toFixed(1)});
   const shadowT=S.shadow?timeToDist(S.shadow.samples,Math.min(S.dist,S.target)):null;
+  const gaps=S.shadow?S.samples.map(s=>Math.round(Math.min(s.d,S.target)-Math.min(distAt(S.shadow.samples,s.t),S.target))):null; // 상세 화면 그래프용
   const rec={id:S.id,start:S.start,course:S.course,cond:S.cond,pid:settings.pid,sim:S.sim,target:S.target,reached,
     dist:Math.round(S.dist),dur:Math.round(t),shadowId:S.shadowId,
     finalGap:S.shadow?Math.round(S.gap):null,timeDiff:shadowT!=null?Math.round(shadowT-t):null,
     minGap:S.shadow?Math.round(S.minGap):null,maxGap:S.shadow?Math.round(S.maxGap):null,leadChanges:S.leadChanges,
     samples:S.samples,track:S.track,survey:null,room:S.room||null,pacers:S.pacers,cadBase:S.cadBase||null,cadDrops:S.cadDrops||0,voicePack:settings.vPack,othersShown:(S.others||[]).length,live:!!MP.named,shadowShared:S.shadowShared,
-    ascent:S.hasAlt?Math.round(S.ascent):null,gapPace:S.hasAlt&&S.dist>200?Math.round(t/((S.gapDist+S.segD)/1000)):null,autoPauses:S.autoPauses||0};
+    ascent:S.hasAlt?Math.round(S.ascent):null,gapPace:S.hasAlt&&S.dist>200?Math.round(t/((S.gapDist+S.segD)/1000)):null,autoPauses:S.autoPauses||0,gaps};
   const hadShadow=!!S.shadow;leaveLive();Room.finish(rec);S=null;
   $('run').classList.add('hidden');
   if(rec.dist<20&&!await ask('이동 거리가 거의 없습니다. 그래도 저장할까요?',{yes:'저장',no:'버리기'})){showTab('home');return}
@@ -1215,12 +1256,106 @@ $('saveSurvey').onclick=async()=>{
   const r=runs.find(x=>x.id===curRec.id);if(r){r.survey={...answers,at:Date.now()};persistRuns();Cloud.saveRun(r)}
   showTab('history');
 };
-$('skipSurvey').onclick=()=>showTab('history');$('sumDone').onclick=()=>showTab('history');
+$('skipSurvey').onclick=()=>showTab('history');$('sumDone').onclick=()=>showTab('history');$('sumDetail').onclick=()=>curRec&&openDetail(curRec.id);
 
 /* ============ history ============ */
+/* ============ 기록 상세: 경로 지도 · Shadow 거리 차이 · 1km 구간 · 고도 ============ */
+const DET={r:null,sh:null,raf:0};
+function openDetail(id){const r=runs.find(x=>x.id===id);if(!r)return;DET.r=r;DET.sh=r.shadowId?runs.find(x=>x.id===r.shadowId)||null:null;showTab('detail');window.scrollTo(0,0);renderDetail()}
+$('detBack').onclick=()=>showTab('history');
+window.addEventListener('resize',()=>{if(DET.r&&!$('tab-detail').classList.contains('hidden'))drawDetail()});
+function detCanvas(cv){const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return{c,w,h}}
+function detGaps(r,sh){if(r.gaps&&r.gaps.length===r.samples.length)return r.gaps;if(!sh||r.finalGap==null)return null;
+  const T=r.target||1e9;return r.samples.map(s=>Math.round(Math.min(s.d,T)-Math.min(distAt(sh.samples,s.t),T)))}
+function splitsOf(samples,dist){const out=[];let prev=0;for(let k=1;k*1000<=dist;k++){const t=timeToDist(samples,k*1000);if(t==null)break;out.push({k,len:1000,t:t-prev,end:t});prev=t}
+  const rest=dist-out.length*1000,tEnd=samples.at(-1).t;if(rest>=50&&tEnd>prev)out.push({k:out.length+1,len:rest,t:tEnd-prev,end:tEnd,partial:true});return out}
+function niceStep(range,n){const raw=range/n,p=10**Math.floor(Math.log10(raw)),f=raw/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p}
+function renderDetail(){const r=DET.r,sh=DET.sh;if(!r)return;
+  const pace=r.dur/(r.dist/1000||1),gaps=detGaps(r,sh);
+  $('detHead').innerHTML=`<div class="eyebrow" style="color:#fff">${esc(r.course)} · ${fmtDate(r.start)}${r.sim?' · 시뮬레이션':''}</div>
+    <div class="big-result">${(r.dist/1000).toFixed(2)}km</div>
+    <div class="row" style="text-align:center"><div><b>${fmtTime(r.dur)}</b><div class="small" style="color:#fff">시간</div></div><div><b>${fmtPace(pace)}</b><div class="small" style="color:#fff">평균 페이스</div></div>
+    ${r.finalGap!=null?`<div><b>${r.finalGap>=0?'+':'−'}${Math.abs(r.finalGap)}m</b><div class="small" style="color:#fff">vs Shadow</div></div>`:''}</div>
+    ${r.gapPace?`<p class="small" style="color:#fff;text-align:center;margin:10px 0 0">오르막 보정 페이스 <b>${fmtPace(r.gapPace)}</b> · 오른 높이 약 ${r.ascent}m</p>`:''}
+    ${r.finalGap!=null?`<p class="small" style="color:#fff;text-align:center;margin:6px 0 0">역전 ${r.leadChanges||0}번 · 가장 앞섰을 때 +${Math.max(0,Math.round(r.maxGap||0))}m · 가장 뒤처졌을 때 −${Math.abs(Math.min(0,Math.round(r.minGap||0)))}m</p>`:''}`;
+  $('detGapCard').hidden=!gaps;
+  // 1km 구간
+  const sp=splitsOf(r.samples,r.dist),spd=sp.map(x=>x.len/x.t),mx=Math.max(...spd,0.1),mn=Math.min(...spd);
+  const best=sp.length>1?spd.indexOf(Math.max(...sp.filter(x=>!x.partial).map(x=>x.len/x.t))):-1;
+  let shPrev=0;
+  $('detSplits').innerHTML=sp.length?sp.map((x,i)=>{const p=x.t/(x.len/1000);let vs='';
+      if(sh&&!x.partial){const st=timeToDist(sh.samples,x.k*1000);if(st!=null){const d=Math.round(x.t-(st-shPrev));shPrev=st;vs=Math.abs(d)<1?'Shadow와 같음':(d<0?`▲ ${-d}초 빠름`:`▼ ${d}초 느림`)}}
+      const w=12+88*((spd[i]-mn*0.9)/((mx-mn*0.9)||1));
+      return`<div class="split${i===best?' best':''}"><b>${x.partial?(x.len/1000).toFixed(2):x.k}${x.partial?'':' km'}</b><b>${fmtPace(p)}</b><div class="bar" style="width:${w.toFixed(0)}%" title="${fmtTime(x.t)}"></div><span class="vs">${vs}</span></div>`}).join('')
+    :'<div class="small">1km 이상 달린 기록부터 구간이 보여요.</div>';
+  $('detSplitNote').textContent=sp.length?'막대가 길수록 빨랐던 구간이고, 진한 막대가 가장 빠른 구간이에요.'+(sh?' 오른쪽은 같은 구간의 Shadow와 비교예요.':''):'';
+  drawDetail()}
+function drawDetail(){cancelAnimationFrame(DET.raf);DET.raf=requestAnimationFrame(()=>{const r=DET.r;if(!r)return;drawRouteMap(r,DET.sh);const g=detGaps(r,DET.sh);if(g)drawGapChart(r,g);drawEle(r)})}
+// 경로 지도: 실제 지도(OSM) 위에 내 경로를 페이스 색(연한 주황=느림 → 진한 주황=빠름)으로
+function drawRouteMap(r,sh){const cv=$('detMap'),{c,w,h}=detCanvas(cv),tr=(r.track||[]).filter(p=>p&&isFinite(p.lat));
+  $('detMapMsg').textContent=tr.length<2?'이 기록에는 위치 정보가 없어요.':'';if(tr.length<2)return;
+  const M=(la,lo,z)=>{const n=256*2**z,s=Math.sin(la*Math.PI/180);return{x:(lo+180)/360*n,y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n}};
+  const lats=tr.map(p=>p.lat),lons=tr.map(p=>p.lon),la0=Math.min(...lats),la1=Math.max(...lats),lo0=Math.min(...lons),lo1=Math.max(...lons);
+  let z=18;for(;z>3;z--){const a=M(la1,lo0,z),b=M(la0,lo1,z);if(b.x-a.x<w-48&&b.y-a.y<h-48)break}
+  const a=M(la1,lo0,z),b=M(la0,lo1,z),ox=(a.x+b.x)/2-w/2,oy=(a.y+b.y)/2-h/2,P=p=>{const m=M(p.lat,p.lon,z);return[m.x-ox,m.y-oy]};
+  // 지도 타일
+  const n=2**z,tx0=Math.floor(ox/256),ty0=Math.floor(oy/256),tx1=Math.floor((ox+w)/256),ty1=Math.floor((oy+h)/256);let pending=false;
+  if(!(MV.tileFail>=4&&!MV.tileOk))for(let x=tx0;x<=tx1;x++)for(let y=ty0;y<=ty1;y++){if(y<0||y>=n)continue;const im=tileImg(z,((x%n)+n)%n,y);if(!im)continue;
+    if(im.complete&&im.naturalWidth)c.drawImage(im,x*256-ox,y*256-oy,256.5,256.5);else{pending=true;if(!im._det){im._det=1;im.addEventListener('load',()=>drawDetail())}}}
+  c.fillStyle='rgba(245,241,234,.35)';c.fillRect(0,0,w,h);
+  // Shadow 경로 (같은 곳에서 달렸을 때만)
+  let shOn=false;if(sh&&sh.track&&sh.track.length>1){const sp=sh.track.map(P);if(sp.some(([x,y])=>x>-50&&x<w+50&&y>-50&&y<h+50)){shOn=true;
+    c.save();c.setLineDash([6,7]);c.strokeStyle='rgba(46,45,51,.55)';c.lineWidth=3;c.lineCap='round';c.beginPath();sp.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.restore()}}
+  $('detMapSh').hidden=!shOn;
+  // 페이스 색
+  const pts=tr.map(P),sp=[];for(let i=1;i<tr.length;i++){const j=Math.max(0,i-4),k=Math.min(tr.length-1,i+3);let d=0;for(let m=j+1;m<=k;m++)d+=hav(tr[m-1],tr[m]);sp.push(d/Math.max(1,tr[k].t-tr[j].t))} // 앞뒤 몇 점의 평균 속도 (GPS 흔들림으로 줄무늬 생기는 것 방지)
+  const sorted=sp.filter(v=>v>0).sort((x,y)=>x-y),q=f=>sorted.length?sorted[Math.min(sorted.length-1,Math.floor(f*sorted.length))]:1,lo=q(.1),hi=Math.max(q(.9),lo+.01);
+  const col=v=>{const f=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));const A=[249,183,159],B=[184,50,26];return`rgb(${A.map((x,i)=>Math.round(x+(B[i]-x)*f)).join(',')})`};
+  c.lineCap=c.lineJoin='round';c.strokeStyle='#fff';c.lineWidth=8;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();
+  c.lineWidth=5;for(let i=1;i<pts.length;i++){c.strokeStyle=col(sp[i-1]);c.beginPath();c.moveTo(...pts[i-1]);c.lineTo(...pts[i]);c.stroke()}
+  const dot=([x,y],fill,label)=>{c.fillStyle=fill;c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(x,y,8,0,7);c.fill();c.stroke();
+    c.font='800 11px -apple-system,sans-serif';c.fillStyle='#2E2D33';c.textAlign='left';c.fillText(label,x+12,y+4)};
+  const same=Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1])<24;
+  if(same)dot(pts.at(-1),'#E8502B','출발·도착');else{dot(pts[0],'#2E2D33','출발');dot(pts.at(-1),'#E8502B','도착')}
+  c.font='10px sans-serif';c.fillStyle='rgba(46,45,51,.7)';c.textAlign='right';c.fillText('© OpenStreetMap',w-6,h-6)}
+// Shadow와의 거리 차이: 위 = 앞섬(주황), 아래 = 뒤처짐(파랑), 0선 기준
+function drawGapChart(r,g){const cv=$('detGap'),{c,w,h}=detCanvas(cv),S2=r.samples,gm=Math.max(10,...g.map(Math.abs))*1.15,st=niceStep(gm,2);
+  c.font='11px -apple-system,sans-serif';const L=Math.ceil(c.measureText('−'+Math.floor(gm/st)*st+'m').width)+12,R=10,T=10,B=24,pw=w-L-R,ph=h-T-B; // 왼쪽 눈금 글자 폭에 맞춤
+  const xmax=Math.max(1,S2.at(-1).d),X=d=>L+d/xmax*pw,Y=v=>T+ph/2-v/gm*(ph/2);
+  c.textAlign='right';c.textBaseline='middle';
+  for(let v=-Math.floor(gm/st)*st;v<=gm;v+=st){c.strokeStyle=v===0?'#7A7570':'#E6DFD3';c.lineWidth=v===0?1.5:1;c.beginPath();c.moveTo(L,Y(v));c.lineTo(w-R,Y(v));c.stroke();
+    c.fillStyle='#7A7570';c.fillText((v>0?'+':v<0?'−':'')+Math.abs(v)+'m',L-6,Y(v))}
+  c.textAlign='center';c.textBaseline='top';const ks=niceStep(xmax/1000,4);for(let k=0;k<=xmax/1000+1e-9;k+=ks)c.fillText(+k.toFixed(1)+'km',X(k*1000),h-B+6);
+  const path=()=>{c.beginPath();S2.forEach((s,i)=>i?c.lineTo(X(s.d),Y(g[i])):c.moveTo(X(s.d),Y(g[i])))};
+  for(const [sign,colr,fill] of [[1,'#E8502B','rgba(232,80,43,.16)'],[-1,'#2F74C0','rgba(47,116,192,.16)']]){c.save();c.beginPath();
+    if(sign>0)c.rect(L,0,pw,Y(0));else c.rect(L,Y(0),pw,h);c.clip();
+    path();c.lineTo(X(S2.at(-1).d),Y(0));c.lineTo(X(S2[0].d),Y(0));c.closePath();c.fillStyle=fill;c.fill();
+    path();c.strokeStyle=colr;c.lineWidth=2;c.lineJoin='round';c.stroke();c.restore()}
+  // 역전 지점 (±8m를 넘어 앞뒤가 바뀐 곳)
+  let sgn=0;S2.forEach((s,i)=>{const n=g[i]>8?1:g[i]<-8?-1:sgn;if(sgn&&n!==sgn){c.fillStyle='#2E2D33';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(X(s.d),Y(0),5,0,7);c.fill();c.stroke()}sgn=n});
+  chartHover(cv,$('detGapTip'),L,w-R,x=>{const d=(x-L)/pw*xmax;let i=0;while(i<S2.length-1&&S2[i+1].d<=d)i++;return i},i=>{
+      const v=g[i];return{x:X(S2[i].d),y:Y(v),text:`${(S2[i].d/1000).toFixed(2)}km · ${Math.abs(v)<3?'Shadow와 나란히':v>0?`Shadow보다 ${v}m 앞`:`Shadow보다 ${-v}m 뒤`}`,color:v>=0?'#E8502B':'#2F74C0'}},()=>drawGapChart(r,g))}
+// 고도: 한 가지 색 면 그래프
+function drawEle(r){const pts=(r.track||[]).filter(p=>isFinite(p.alt));$('detEleCard').hidden=pts.length<5;if(pts.length<5)return;
+  const cv=$('detEle'),{c,w,h}=detCanvas(cv),L=40,R=10,T=8,B=22,pw=w-L-R,ph=h-T-B;
+  const xs=pts.map(p=>distAt(r.samples,p.t)),al=[];let e=pts[0].alt;pts.forEach(p=>{e+=(p.alt-e)*.3;al.push(e)});
+  const xmax=Math.max(1,xs.at(-1)),a0=Math.min(...al),a1=Math.max(...al),pad=Math.max(3,(a1-a0)*.15),lo=a0-pad,hi=a1+pad,X=d=>L+d/xmax*pw,Y=v=>T+ph-(v-lo)/(hi-lo)*ph;
+  c.font='11px -apple-system,sans-serif';c.fillStyle='#7A7570';c.textAlign='right';c.textBaseline='middle';
+  [lo+pad,hi-pad].forEach(v=>{c.strokeStyle='#E6DFD3';c.lineWidth=1;c.beginPath();c.moveTo(L,Y(v));c.lineTo(w-R,Y(v));c.stroke();c.fillText(Math.round(v)+'m',L-6,Y(v))});
+  c.beginPath();xs.forEach((d,i)=>i?c.lineTo(X(d),Y(al[i])):c.moveTo(X(d),Y(al[i])));c.strokeStyle='#5B6B7A';c.lineWidth=2;c.stroke();
+  c.lineTo(X(xs.at(-1)),T+ph);c.lineTo(X(xs[0]),T+ph);c.closePath();c.fillStyle='rgba(91,107,122,.14)';c.fill();
+  c.fillStyle='#7A7570';c.textAlign='center';c.textBaseline='top';c.fillText('0km',X(0),h-B+6);c.fillText((xmax/1000).toFixed(2)+'km',X(xmax)-16,h-B+6);
+  chartHover(cv,$('detEleTip'),L,w-R,x=>{const d=(x-L)/pw*xmax;let i=0;while(i<xs.length-1&&xs[i+1]<=d)i++;return i},i=>({x:X(xs[i]),y:Y(al[i]),text:`${(xs[i]/1000).toFixed(2)}km · 고도 ${Math.round(al[i])}m`,color:'#5B6B7A'}),()=>drawEle(r))}
+// 그래프 누르기·문지르기: 세로선 + 점 + 말풍선
+function chartHover(cv,tip,x0,x1,pick,info,redraw){const at=ev=>{const b=cv.getBoundingClientRect(),x=Math.max(x0,Math.min(x1,(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left));
+    redraw();const k=info(pick(x)),c=cv.getContext('2d');c.strokeStyle='rgba(46,45,51,.4)';c.lineWidth=1;c.beginPath();c.moveTo(k.x,4);c.lineTo(k.x,cv.clientHeight-22);c.stroke();
+    c.fillStyle=k.color;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(k.x,k.y,5,0,7);c.fill();c.stroke();
+    tip.hidden=false;tip.textContent=k.text;tip.style.left=Math.max(70,Math.min(cv.clientWidth-70,k.x))+'px';tip.style.top='2px'};
+  cv.onpointerdown=cv.onpointermove=at;cv.ontouchmove=at;cv.onpointerleave=()=>{tip.hidden=true;redraw()}}
 function renderHistory(){
   const list=runs.slice().sort((a,b)=>b.start-a.start);
-  $('historyList').innerHTML=list.length?list.map(r=>`<div class="card"><div class="list-item"><div>
+  $('historyList').innerHTML=list.length?list.map(r=>`<div class="card"><div class="list-item"><div class="open" data-open="${r.id}">
       <div style="font-weight:800">${esc(r.course)} ${settings.research||r.cond==='A'?`<span class="tag ${r.cond==='A'?'a':''}">${r.cond==='A'?'A 일반':'B Shadow'}</span>`:''}${r.sim?'<span class="tag a">SIM</span>':''}${r.survey&&!r.survey.partial||!settings.research?'':`<span class="tag a">${r.survey?'워치 설문만 응답':'설문 미응답'}</span>`}</div>
       <div class="meta">${fmtDate(r.start)} · ${(r.dist/1000).toFixed(2)}km · ${fmtTime(r.dur)} · ${fmtPace(r.dur/(r.dist/1000||1))}${r.finalGap!=null?` · vs Shadow ${r.finalGap>=0?'+':''}${r.finalGap}m`:''}</div></div>
       <div>${r.survey&&!r.survey.partial||!settings.research?'':`<button class="x" data-survey="${r.id}">설문</button>`}${MP.db&&r.track?.length>1?(isShared(r.id)?`<button class="x" data-unshare="${r.id}">공유 취소</button>`:`<button class="x" data-share="${r.id}">공유</button>`):''}${Cloud.user&&!r.demo&&!r.sim?`<button class="x" data-hide="${r.id}">${r.hideFriends?'친구에게 보이기':'친구에게 숨기기'}</button>`:''}<button class="x" data-del="${r.id}">삭제</button></div></div></div>`).join('')
@@ -1229,6 +1364,7 @@ function renderHistory(){
   $('historyList').querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRun(runs.find(r=>r.id===b.dataset.share)));
   $('historyList').querySelectorAll('[data-unshare]').forEach(b=>b.onclick=()=>unshareRun(b.dataset.unshare));
   $('historyList').querySelectorAll('[data-hide]').forEach(b=>b.onclick=()=>{const x=runs.find(r=>r.id===b.dataset.hide);if(!x)return;x.hideFriends=!x.hideFriends;persistRuns();Cloud.saveRun(x);renderHistory()});
+  $('historyList').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openDetail(b.dataset.open));
   $('historyList').querySelectorAll('[data-survey]').forEach(b=>b.onclick=()=>openSummary(runs.find(r=>r.id===b.dataset.survey)));
 }
 
