@@ -216,7 +216,7 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.3</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.4</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -228,6 +228,7 @@
 
 <!-- HOME / SETUP -->
 <section id="tab-home">
+  <div class="card" id="appUpd" hidden style="border:2px solid var(--orange)"></div>
   <h1>어제의 나를<br>추월하다</h1>
   <p class="sub">어디서 달리든, 과거의 내 기록이 실시간 경쟁 상대(Shadow)가 됩니다.</p>
 
@@ -1669,6 +1670,21 @@ async function openGetApp(force){
     try{if(localStorage.getItem(LS_GA))return}catch(e){}}
   if(apkOk==null){try{const r=await fetch(APK_URL,{method:'HEAD',cache:'no-store'});apkOk=r.ok&&!/text\/html/.test(r.headers.get('content-type')||'')}catch(e){apkOk=false}}
   renderGetApp();$('getApp').hidden=false}
+/* ============ 안드로이드 앱 새 버전 알림: app/version.json과 설치된 앱 버전을 비교 ============ */
+// 앱 화면·기능은 웹에서 자동 업데이트. 아이콘·권한·휴대폰 기능처럼 '앱 자체'가 바뀐 경우에만 새 APK 설치가 필요
+const AppUpd={
+  async check(){if(!NATIVE||!(window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android'))return;
+    let mine=1603,name='16.3';try{const A=NP('App');if(A){const i=await A.getInfo();mine=+i.build||mine;name=i.version||name}}catch(e){} // App 기능이 없는 첫 앱(16.3)
+    let v;try{const r=await fetch('app/version.json',{cache:'no-store'});if(!r.ok)return;v=await r.json()}catch(e){return}
+    if(!(+v.code>mine))return;
+    try{if(localStorage.getItem('sr_upd_later')===String(v.code)&&Date.now()-(+localStorage.getItem('sr_upd_at')||0)<86400000)return}catch(e){}
+    const el=$('appUpd');el.hidden=false;
+    el.innerHTML=`<div style="font-weight:800">📲 새 앱 버전이 있어요 (v${esc(String(v.name))})</div>
+      <div class="small" style="margin:4px 0 10px">지금 앱: v${esc(name)}${v.notes?' · '+esc(String(v.notes)):''}<br>새 파일을 받아 설치하면 돼요. 지우지 않아도 기록과 로그인은 그대로예요.</div>
+      <div class="row"><button class="secondary" id="updGo">업데이트</button><button class="ghost" id="updLater">나중에</button></div>`;
+    // 같은 주소에서 받으면 앱 안 화면이 파일을 무시하므로, 다른 주소(raw.githubusercontent.com)로 열어 휴대폰 브라우저가 내려받게 함
+    $('updGo').onclick=()=>{location.href=v.url||'https://raw.githubusercontent.com/phillipmin/shadow-runner/main/apk/shadow-runner.apk'};
+    $('updLater').onclick=()=>{el.hidden=true;try{localStorage.setItem('sr_upd_later',String(v.code));localStorage.setItem('sr_upd_at',String(Date.now()))}catch(e){}}}};
 $('gaSkip').onclick=()=>{$('getApp').hidden=true;try{localStorage.setItem(LS_GA,'1')}catch(e){}}
 if('serviceWorker'in navigator&&!EMBED&&!NATIVE&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
@@ -1759,7 +1775,7 @@ $('mTest').onclick=()=>{if(Metro.on){Metro.stop();$('mTest').textContent='메트
   setTimeout(()=>{if(!S){Metro.stop();$('mTest').textContent='메트로놈 듣기'}},6000)};
 renderVoiceInfo();
 
-bindSettings();renderHome();applyScreenMode();initMP();Cloud.init();Friends.checkHash();Room.checkHash();renderInstall();openGetApp();
+bindSettings();renderHome();applyScreenMode();initMP();Cloud.init();Friends.checkHash();Room.checkHash();renderInstall();openGetApp();AppUpd.check();
 </script>
 </body>
 </html>

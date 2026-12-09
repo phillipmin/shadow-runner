@@ -216,7 +216,7 @@
 </div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.3</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.4</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -228,6 +228,7 @@
 
 <!-- HOME / SETUP -->
 <section id="tab-home">
+  <div class="card" id="appUpd" hidden style="border:2px solid var(--orange)"></div>
   <h1>어제의 나를<br>추월하다</h1>
   <p class="sub">어디서 달리든, 과거의 내 기록이 실시간 경쟁 상대(Shadow)가 됩니다.</p>
 
@@ -4161,6 +4162,48 @@ async function openGetApp(force) {
   renderGetApp();
   $("getApp").hidden = false;
 }
+const AppUpd = {
+  async check() {
+    if (!NATIVE || !(window.Capacitor.getPlatform && window.Capacitor.getPlatform() === "android")) return;
+    let mine = 1603, name = "16.3";
+    try {
+      const A = NP("App");
+      if (A) {
+        const i = await A.getInfo();
+        mine = +i.build || mine;
+        name = i.version || name;
+      }
+    } catch (e) {
+    }
+    let v;
+    try {
+      const r = await fetch("app/version.json", { cache: "no-store" });
+      if (!r.ok) return;
+      v = await r.json();
+    } catch (e) {
+      return;
+    }
+    if (!(+v.code > mine)) return;
+    try {
+      if (localStorage.getItem("sr_upd_later") === String(v.code) && Date.now() - (+localStorage.getItem("sr_upd_at") || 0) < 864e5) return;
+    } catch (e) {
+    }
+    const el = $("appUpd");
+    el.hidden = false;
+    el.innerHTML = '<div style="font-weight:800">📲 새 앱 버전이 있어요 (v'.concat(esc(String(v.name)), ')</div>\n      <div class="small" style="margin:4px 0 10px">지금 앱: v').concat(esc(name)).concat(v.notes ? " · " + esc(String(v.notes)) : "", '<br>새 파일을 받아 설치하면 돼요. 지우지 않아도 기록과 로그인은 그대로예요.</div>\n      <div class="row"><button class="secondary" id="updGo">업데이트</button><button class="ghost" id="updLater">나중에</button></div>');
+    $("updGo").onclick = () => {
+      location.href = v.url || "https://raw.githubusercontent.com/phillipmin/shadow-runner/main/apk/shadow-runner.apk";
+    };
+    $("updLater").onclick = () => {
+      el.hidden = true;
+      try {
+        localStorage.setItem("sr_upd_later", String(v.code));
+        localStorage.setItem("sr_upd_at", String(Date.now()));
+      } catch (e) {
+      }
+    };
+  }
+};
 $("gaSkip").onclick = () => {
   $("getApp").hidden = true;
   try {
@@ -4438,6 +4481,7 @@ Friends.checkHash();
 Room.checkHash();
 renderInstall();
 openGetApp();
+AppUpd.check();
 </script>
 </body>
 </html>

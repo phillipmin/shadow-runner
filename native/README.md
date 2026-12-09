@@ -12,6 +12,13 @@
 3. SHA-1: `6A:98:FC:14:6E:B5:F0:BC:A0:72:DD:FA:C8:6E:A8:FE:AC:96:2D:81` (팀 테스트용 서명 키 `android/app/team-debug.keystore`)
 4. `google-services.json`을 내려받아 `android/app/`에 넣어요.
 
+## 앱 업데이트 규칙
+- **화면·기능(웹) 업데이트:** 앱이 열릴 때 자동으로 최신 버전을 불러와요. APK를 다시 만들 필요가 없어요.
+- **앱 자체 업데이트**(아이콘, 권한, 휴대폰 기능 플러그인 추가 등):
+  1. `android/app/build.gradle`에서 `versionCode`를 1 올리고 `versionName`을 바꿔요.
+  2. `bash native/build_apk.sh "업데이트 내용 한 줄"`을 실행해요. `apk/shadow-runner.apk`와 `apk/version.json`이 갱신돼요.
+  3. `python3 build.py <버전>`을 실행하고 main에 올려요. 그러면 설치된 앱 첫 화면에 **"새 앱 버전이 있어요 → [업데이트]"**가 떠요.
+
 ## 안드로이드 앱(APK) 만들기
 ```bash
 cd native

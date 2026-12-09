@@ -6,6 +6,7 @@
 - `CHANGELOG.md` 맨 위에 새 버전 항목을 추가한다.
 - 코치 대사(index.html의 `PACKS`)를 바꾸면 `python3 voice/gen.py`로 음성 팩(voices/)을 다시 만든다. 숫자는 대사 맨 앞 `{gap}`·`{pace}`에만 쓴다. Google TTS 키는 환경변수 `GOOGLE_TTS_KEY`(Claude 클라우드 환경은 네트워크 시크릿). 팀원 녹음은 voice/recordings/<말투>-<f|m>/<키>.m4a.
 - 지난 버전 파일(`versions/` 아래)은 수정하지 않는다.
+- 안드로이드 앱 자체(native/: 아이콘·권한·플러그인)를 바꿨을 때만 `versionCode`를 올리고 `bash native/build_apk.sh "내용"` → 설치된 앱에 새 버전 알림이 뜬다. 웹만 바꾸면 앱은 자동 반영.
 - GitHub: https://github.com/phillipmin/shadow-runner (main 브랜치, Pages는 main/docs).
 
 ## 팀원 (누구나)

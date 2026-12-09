@@ -4,6 +4,12 @@
 - `index.html` — 단독 실행용 (https에 올리면 실제 GPS 사용)
 - `app.html` — claude.ai 링크 게시용
 
+## v16.4 — 안드로이드 앱 새 버전 알림
+- 안드로이드 앱 첫 화면에 **"새 앱 버전이 있어요 → [업데이트]"** 알림: 공개된 `app/version.json`과 설치된 앱 버전을 비교해, 앱 자체 업데이트가 있을 때만 표시 ("나중에"를 누르면 하루 동안 숨김)
+- [업데이트]를 누르면 휴대폰 브라우저에서 새 APK를 내려받음 → 그 위에 설치하면 기록·로그인 유지
+- 안드로이드 앱 16.4 (앱 버전 정보 기능 추가). 이미 설치된 16.3 앱에도 알림이 뜸
+- `native/build_apk.sh`: APK 빌드 + `apk/version.json` 갱신을 한 번에
+
 ## v16.3 — 안드로이드 앱 다운로드 시작
 - 안드로이드 앱(APK) 공개: https://phillipmin.github.io/shadow-runner/app/shadow-runner.apk — QR 설치 안내 화면의 **[앱 다운로드]** 버튼이 켜짐
 - Firebase 안드로이드 앱 등록 설정(`google-services.json`) 적용 → 앱 전용 Google 로그인
