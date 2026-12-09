@@ -55,6 +55,8 @@ if src == 'index.html':
     # 홈 화면 설치(PWA): 앱 정보·아이콘·서비스 워커(버전마다 저장본 갱신)
     for f in ('manifest.webmanifest', 'privacy.html'):
         shutil.copy(f, os.path.join('docs', f))
+    if os.path.isdir('apk'):  # 안드로이드 앱 파일 → 공개 주소 app/shadow-runner.apk
+        shutil.copytree('apk', 'docs/app', dirs_exist_ok=True)
     if os.path.isdir('icons'):
         shutil.copytree('icons', 'docs/icons', dirs_exist_ok=True)
     open('docs/sw.js', 'w').write(open('sw.js').read().replace('__VERSION__', ver))

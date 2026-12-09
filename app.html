@@ -6,6 +6,22 @@
     --ink:#1E1D22; --ink2:#2E2D33; --muted:#7A7570; --line:#DCD6CB; --good:#F5532D; --bad:#5B6B7A;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* 앱 다운로드 안내 (QR·링크로 처음 들어왔을 때) */
+  .getapp{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;background:var(--cream);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .getapp .ga-box{max-width:460px;margin:0 auto;padding:28px 16px 40px}
+  .getapp .ga-head{text-align:center;margin-bottom:18px}
+  .getapp .ga-head img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 20px rgba(245,83,45,.3)}
+  .getapp h1{font-size:26px;margin:12px 0 2px;letter-spacing:-.5px}.getapp h1 b{color:var(--orange)}
+  .getapp .ga-sub{color:var(--muted);font-size:14px;margin:0}
+  .getapp .ga-card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+  .getapp .ga-card h3{margin:0 0 4px;font-size:17px}
+  .getapp .ga-step{display:flex;gap:12px;align-items:flex-start;margin-top:12px;font-size:15px;line-height:1.45}
+  .getapp .ga-n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--orange);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .getapp .ga-ic{display:inline-block;vertical-align:-4px;width:20px;height:20px}
+  .getapp .ga-big{display:block;width:100%;text-align:center;text-decoration:none;background:var(--orange);color:#fff;font-weight:800;font-size:17px;padding:16px;border-radius:14px;margin-top:12px;border:none}
+  .getapp .ga-big[aria-disabled=true]{background:var(--line);color:var(--muted)}
+  .getapp .ga-note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45}
+  .getapp .ga-warn{background:#FFF4D6;border-color:#F0D58A}
   html,body{margin:0;height:100%}
   body{background:var(--cream);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
        max-width:520px;margin:0 auto;padding-block:0 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -181,9 +197,14 @@
   .rank b.n{width:26px;font-size:18px}
   .big-result{font-size:56px;font-weight:900;text-align:center;line-height:1}
 </style>
+<div id="getApp" class="getapp" hidden><div class="ga-box">
+  <div class="ga-head"><img src="icons/icon-192.png" alt=""><h1>SHADOW <b>RUNNER</b></h1><p class="ga-sub">어제의 나를 추월하다 · 휴대폰에 앱으로 설치하기</p></div>
+  <div id="gaBody"></div>
+  <button class="ghost" id="gaSkip" style="width:100%;margin-top:8px">설치 없이 웹에서 바로 쓰기</button>
+</div></div>
 
 <header>
-  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.0</small></div>
+  <div class="brand">SHADOW <span>RUNNER</span> <small class="ver">v16.1</small></div>
   <div class="eyebrow" id="pidLabel"></div>
 </header>
 <nav class="tabs">
@@ -4042,6 +4063,8 @@ function renderInstall() {
   el.hidden = false;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   el.innerHTML = installEvt ? '<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin:4px 0 10px">홈 화면에 아이콘으로 두고 바로 열 수 있어요. 인터넷이 없어도 열려요.</div><button class="secondary" id="installBtn">홈 화면에 설치</button>' : '<div style="font-weight:800">앱으로 설치하기</div><div class="small" style="margin-top:4px">'.concat(ios ? "Safari 아래쪽 공유 버튼 → <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요." : "브라우저 메뉴에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요.", "</div>");
+  el.innerHTML += '<button class="ghost" id="gaOpen" style="margin-top:10px">휴대폰 앱 설치 안내 열기</button>';
+  $("gaOpen").onclick = () => openGetApp(true);
   const b = $("installBtn");
   if (b) b.onclick = async () => {
     installEvt.prompt();
@@ -4051,8 +4074,88 @@ function renderInstall() {
     }
     installEvt = null;
     renderInstall();
+    renderGetApp();
   };
 }
+const APK_URL = "app/shadow-runner.apk", LS_GA = "sr_getapp_seen";
+const Dev = (() => {
+  const ua = navigator.userAgent || "";
+  return {
+    ios: /iphone|ipad|ipod/i.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1,
+    android: /android/i.test(ua),
+    kakao: /KAKAOTALK/i.test(ua),
+    inapp: /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(ua),
+    iosOther: /CriOS|FxiOS|EdgiOS|Whale/i.test(ua)
+  };
+})();
+let apkOk = null;
+function isStandalone() {
+  return !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone);
+}
+const IC_SHARE = '<svg class="ga-ic" viewBox="0 0 24 24" fill="none" stroke="#1E7CF2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+const IC_ADD = '<svg class="ga-ic" viewBox="0 0 24 24" fill="none" stroke="#1E1D22" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+function gaStep(n, html) {
+  return '<div class="ga-step"><div class="ga-n">'.concat(n, "</div><div>").concat(html, "</div></div>");
+}
+function renderGetApp() {
+  const el = $("gaBody");
+  if (!el) return;
+  const both = !Dev.ios && !Dev.android;
+  let h = "";
+  if (Dev.inapp) {
+    const ext = Dev.kakao ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(PUBLIC_URL) : Dev.android ? "intent://" + PUBLIC_URL.replace(/^https:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end" : "";
+    h += '<div class="ga-card ga-warn"><h3>먼저 바깥 브라우저로 열어 주세요</h3><div class="ga-note" style="margin-top:4px;color:#5b4a1a">카카오톡·인스타그램 같은 앱 안의 화면에서는 설치가 안 돼요.</div>\n      '.concat(ext ? '<a class="ga-big" href="'.concat(ext, '">').concat(Dev.ios ? "Safari" : "Chrome", "로 열기</a>") : '<div class="ga-note">오른쪽 위(또는 아래) <b>⋯ 메뉴 → '.concat(Dev.ios ? "Safari로 열기" : "다른 브라우저로 열기", "</b>를 눌러 주세요.</div>"), "</div>");
+  }
+  if (Dev.android || both) {
+    h += '<div class="ga-card"><h3>🤖 안드로이드</h3><div class="ga-note" style="margin-top:2px">화면을 꺼도 달린 거리가 계속 기록되는 진짜 앱이에요.</div>';
+    if (apkOk) {
+      h += '<a class="ga-big" href="'.concat(APK_URL, '" download="ShadowRunner.apk">앱 다운로드 (APK)</a>') + gaStep(1, '<b>앱 다운로드</b>를 누르고, "파일을 다운로드할까요?"가 나오면 <b>다운로드</b>') + gaStep(2, '다운로드한 파일을 열고 <b>설정 → "이 출처 허용"</b>을 켠 뒤 뒤로 가기 (처음 한 번만)') + gaStep(3, "<b>설치 → 열기</b>. 처음 달릴 때 위치 권한을 <b>허용</b>해 주세요");
+    } else {
+      h += '<a class="ga-big" aria-disabled="true">앱 파일 준비 중이에요</a><div class="ga-note">그동안은 홈 화면에 바로 설치해서 쓸 수 있어요. (화면을 켜 두고 달려 주세요)</div>' + (installEvt ? '<button class="ga-big" id="gaPwa" style="background:var(--ink)">홈 화면에 바로 설치</button>' : gaStep(1, "Chrome 오른쪽 위 <b>⋮ 메뉴</b>") + gaStep(2, "<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>"));
+    }
+    h += "</div>";
+  }
+  if (Dev.ios || both) {
+    h += '<div class="ga-card"><h3>🍎 아이폰</h3><div class="ga-note" style="margin-top:2px">홈 화면에 추가하면 앱처럼 아이콘으로 열려요. 30초면 끝나요.</div>' + (Dev.iosOther ? '<div class="ga-note"><b>Safari</b>에서 열면 가장 확실해요.</div>' : "") + gaStep(1, "화면 아래(또는 주소창 옆) <b>공유 버튼</b> ".concat(IC_SHARE, " 누르기")) + gaStep(2, "목록을 올려서 <b>홈 화면에 추가</b> ".concat(IC_ADD, " 누르기")) + gaStep(3, "오른쪽 위 <b>추가</b> → 홈 화면의 Shadow Runner 아이콘으로 열기") + '<div class="ga-note">⚠️ 아이폰은 화면이 꺼지면 위치 기록이 멈춰요. 달리는 동안 <b>화면을 켠 채로</b> 들고 뛰어 주세요. (앱이 화면 꺼짐을 막아 줘요)</div></div>';
+  }
+  el.innerHTML = h;
+  const pw = $("gaPwa");
+  if (pw) pw.onclick = async () => {
+    installEvt.prompt();
+    try {
+      await installEvt.userChoice;
+    } catch (e) {
+    }
+    installEvt = null;
+    renderGetApp();
+  };
+}
+async function openGetApp(force) {
+  if (!force) {
+    if (EMBED || NATIVE || isStandalone() || location.protocol !== "https:" || !(Dev.ios || Dev.android) || location.hash || Room.pending || Friends.pendingCode) return;
+    try {
+      if (localStorage.getItem(LS_GA)) return;
+    } catch (e) {
+    }
+  }
+  if (apkOk == null) {
+    try {
+      const r = await fetch(APK_URL, { method: "HEAD", cache: "no-store" });
+      apkOk = r.ok && !/text\/html/.test(r.headers.get("content-type") || "");
+    } catch (e) {
+      apkOk = false;
+    }
+  }
+  renderGetApp();
+  $("getApp").hidden = false;
+}
+$("gaSkip").onclick = () => {
+  $("getApp").hidden = true;
+  try {
+    localStorage.setItem(LS_GA, "1");
+  } catch (e) {
+  }
+};
 if ("serviceWorker" in navigator && !EMBED && !NATIVE && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {
 }));
 const isWatchDevice = () => {
@@ -4322,4 +4425,5 @@ Cloud.init();
 Friends.checkHash();
 Room.checkHash();
 renderInstall();
+openGetApp();
 </script>
