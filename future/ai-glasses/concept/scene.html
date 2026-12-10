@@ -1,0 +1,104 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+*{margin:0;box-sizing:border-box}
+html,body{width:2400px;height:1350px;overflow:hidden;font-family:'NanumSquare','NanumBarunGothic','NanumGothic',sans-serif}
+#sky{position:absolute;inset:0;background:linear-gradient(#7FB0DA 0%,#A9C9E2 30%,#F2D6B8 52%,#F7C9A0 58%,#F4E6D6 100%)}
+#sun{position:absolute;left:1610px;top:560px;width:260px;height:260px;border-radius:50%;background:radial-gradient(#FFF6E0 0%,rgba(255,226,180,.75) 22%,rgba(255,210,160,0) 70%)}
+canvas{position:absolute;inset:0}
+.hud{position:absolute;color:#fff;text-shadow:0 0 12px rgba(245,83,45,.85),0 0 2px rgba(0,0,0,.4);font-weight:800}
+.tag{position:absolute;transform:translate(-50%,-100%);padding:10px 22px;border-radius:999px;font-weight:800;font-size:30px;color:#fff;white-space:nowrap;
+  backdrop-filter:blur(2px);border:2px solid rgba(255,255,255,.75)}
+.tag small{display:block;font-size:22px;font-weight:700;opacity:.92;text-align:center}
+.tag.sh{background:rgba(245,83,45,.55);box-shadow:0 0 28px rgba(245,83,45,.7)}
+.tag.fr{background:rgba(47,116,192,.55);box-shadow:0 0 28px rgba(80,160,255,.7)}
+.panel{position:absolute;border-radius:26px;background:rgba(20,16,14,.32);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(3px);color:#fff;padding:18px 26px}
+.big{font-size:54px;font-weight:900;letter-spacing:-1px}
+.lab{font-size:22px;font-weight:700;opacity:.85}
+#frame{position:absolute;inset:0;pointer-events:none}
+.note{position:absolute;right:46px;bottom:20px;font-size:20px;color:rgba(255,255,255,.55)}
+</style></head><body>
+<div id="sky"></div><div id="sun"></div>
+<canvas id="c" width="2400" height="1350"></canvas>
+<div id="ui"></div>
+<svg id="frame" width="2400" height="1350" viewBox="0 0 2400 1350">
+ <defs>
+  <filter id="b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="28"/></filter>
+  <mask id="m"><rect width="2400" height="1350" fill="#fff"/>
+   <path d="M60,210 C60,80 170,30 330,30 L1120,40 C1170,40 1185,70 1200,110 C1215,70 1230,40 1280,40 L2070,30 C2230,30 2340,80 2340,210 L2330,1060 C2320,1250 2200,1330 2010,1330 L1420,1330 C1330,1330 1260,1290 1200,1250 C1140,1290 1070,1330 980,1330 L390,1330 C200,1330 80,1250 70,1060 Z" fill="#000"/>
+  </mask>
+ </defs>
+ <rect width="2400" height="1350" fill="#16110F" mask="url(#m)" filter="url(#b)" opacity=".97"/>
+</svg>
+<script src="three.min.js"></script><script src="runner.js"></script>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'ar';
+const W=2400,H=1350;
+const rd=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true,preserveDrawingBuffer:true});rd.setSize(W,H,false);
+const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xF3DCC4,40,420);
+const cam=new THREE.PerspectiveCamera(52,W/H,.1,1200);cam.position.set(-1.7,1.68,2);cam.lookAt(-2.2,1.15,-40);
+sc.add(new THREE.HemisphereLight(0xFFF4E6,0x8A9A6A,.9));const dl=new THREE.DirectionalLight(0xFFE2C0,.8);dl.position.set(60,40,-120);sc.add(dl);
+const M=(c,o={})=>new THREE.MeshLambertMaterial({color:c,...o});
+const plane=(w,h,c,x,y,z,ry=0)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),M(c));m.rotation.x=-Math.PI/2;m.rotation.z=ry;m.position.set(x,y,z);sc.add(m);return m};
+// 지형: 잔디, 강
+plane(2000,2000,0x8FAA62,0,0,0);
+const river=new THREE.Mesh(new THREE.PlaneGeometry(1400,900),new THREE.MeshPhongMaterial({color:0x6B95B8,shininess:90,specular:0xFFE7C8}));river.rotation.x=-Math.PI/2;river.position.set(720,.02,-300);sc.add(river);
+// 길 (곡선): x(z)
+const pathX=z=>-0.0004*z*z*-1*0-0.00018*z*z; // z<0 앞쪽, 살짝 왼쪽으로 휨
+function strip(x0,w,color,y){const pts=[],N=160;const g=new THREE.BufferGeometry(),pos=[],idx=[];
+  for(let i=0;i<=N;i++){const z=10-i*3,x=pathX(z)+x0;pos.push(x-w/2,y,z,x+w/2,y,z);if(i<N){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,M(color,{side:THREE.DoubleSide}));sc.add(m);return m}
+strip(-1.9,3.2,0x5A5B5F,.03);   // 산책·러닝로
+strip(1.6,3.6,0x6F8F73,.03);    // 자전거 도로
+strip(-0.18,.18,0xF1EDE6,.04);  // 경계선
+for(let z=6;z>-460;z-=7){const m=new THREE.Mesh(new THREE.PlaneGeometry(.14,3),M(0xF3C64A));m.rotation.x=-Math.PI/2;m.position.set(pathX(z)+1.6,.045,z);sc.add(m)}
+// 나무 (왼쪽), 가로등 (오른쪽)
+for(let i=0;i<70;i++){const z=-6-i*7.5-Math.random()*3,x=pathX(z)-6.5-Math.random()*5;const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,2.6,8),M(0x6B5140));t.position.set(x,1.3,z);sc.add(t);
+  const c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.8+Math.random()*.9,1),M([0x4F7A3E,0x5E8A45,0x6F9A50][i%3],{flatShading:true}));c.position.set(x,3.6+Math.random()*.6,z);c.scale.y=1.15;sc.add(c)}
+for(let z=-8;z>-420;z-=24){const x=pathX(z)+4.3;const p=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,5,8),M(0x3E4448));p.position.set(x,2.5,z);sc.add(p);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(.9,.14,.3),M(0x3E4448));h.position.set(x-.4,5,z);sc.add(h)}
+// 건너편 도시
+for(let i=0;i<80;i++){const w=8+Math.random()*16,h=10+Math.random()*55,d=8+Math.random()*10;const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M([0x8FA3B8,0x9DAEC0,0xA9B5C2,0x7E93A8][i%4]));
+  b.position.set(-120+i*14+Math.random()*8,h/2,-620-Math.random()*90);sc.add(b)}
+// 홀로그램 재질: 가장자리가 빛나는 반투명
+function holo(col,rim){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  uniforms:{c:{value:new THREE.Color(col)},r:{value:new THREE.Color(rim)}},
+  vertexShader:'varying vec3 n;varying vec3 v;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'uniform vec3 c;uniform vec3 r;varying vec3 n;varying vec3 v;void main(){float f=pow(1.-abs(dot(n,v)),2.2);float s=.85+.15*sin(gl_FragCoord.y*.35);gl_FragColor=vec4(c*.85+r*f*.9,(.42+.55*f)*s);}'})}
+const runners=[];
+function addRunner(col,rim,dz,dx,ph,disk){const g=makeRunner({ghost:true,shirt:0,mat:()=>holo(col,rim)});const z=-dz;g.position.set(pathX(z)+dx,0,z);g.rotation.y=0;
+  g.userData.ph=ph;for(let i=0;i<30;i++)animateRunner(g,3.4,.03);
+  g.children.forEach(ch=>{if(ch.geometry&&ch.geometry.type==='CircleGeometry'){ch.material=new THREE.MeshBasicMaterial({color:disk,transparent:true,opacity:.45,depthWrite:false,blending:THREE.AdditiveBlending})}});
+  sc.add(g);runners.push(g);return g}
+let sh,fr;
+if(V==='ar'){
+  sh=addRunner(0xF5532D,0xFFE0D0,5.2,-1.35,1.3,0xF5532D);
+  fr=addRunner(0x3F8BE0,0xDDEFFF,12,-2.95,4.1,0x4A9BEF);
+  // 내 발 앞에서 Shadow까지 이어지는 안내선
+  for(let i=0;i<4;i++){const z=-.6-i*1.0,x=pathX(z)-1.65+.25*(i/4);const d=new THREE.Mesh(new THREE.PlaneGeometry(.22,.5),new THREE.MeshBasicMaterial({color:0xF5532D,transparent:true,opacity:.55-.07*i,blending:THREE.AdditiveBlending,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(x,.06,z);sc.add(d)}
+}
+rd.render(sc,cam);
+const proj=(o,y)=>{const v=new THREE.Vector3(o.position.x,y,o.position.z).project(cam);return{x:(v.x+1)/2*W,y:(1-v.y)/2*H}};
+const ui=document.getElementById('ui');
+if(V==='ar'){
+  const a=proj(sh,2.45),b=proj(fr,2.45);
+  ui.innerHTML=`<div class="tag sh" style="left:${a.x}px;top:${a.y}px">어제의 나 · 6m 앞<small>따라잡으면 추월!</small></div>
+  <div class="tag fr" style="left:${b.x}px;top:${b.y}px">민지 · 14m 앞<small>도전장 5km</small></div>
+  <div class="panel" style="left:250px;top:150px"><div class="lab">현재 페이스</div><div class="big">5'12"</div></div>
+  <div class="panel" style="left:250px;top:330px"><div class="lab">거리 · 시간</div><div class="big" style="font-size:42px">2.34km · 12:08</div></div>
+  <div class="panel" style="right:250px;top:150px;text-align:right"><div class="lab">목표 5km</div><div class="big" style="font-size:42px">47%</div>
+    <div style="margin-top:10px;width:260px;height:12px;border-radius:6px;background:rgba(255,255,255,.25)"><div style="width:47%;height:100%;border-radius:6px;background:#F5532D;box-shadow:0 0 12px #F5532D"></div></div></div>
+  <div class="panel" style="left:50%;transform:translateX(-50%);bottom:130px;font-size:30px;font-weight:800;padding:14px 34px">🎧 “좋아요! 어제의 나와 6m, 이 페이스면 곧 추월해요”</div>`;
+}else{
+  ui.innerHTML=`<div class="panel" style="right:330px;top:200px;width:560px;padding:24px 30px;background:rgba(20,16,14,.42);border-color:rgba(245,83,45,.7);box-shadow:0 0 30px rgba(245,83,45,.35)">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lab">SHADOW RUNNER</span><span class="lab">2.34km · 5'12"</span></div>
+    <div style="margin-top:18px;position:relative;height:120px">
+      <div style="position:absolute;left:0;right:0;top:56px;height:8px;border-radius:4px;background:rgba(255,255,255,.25)"></div>
+      <div style="position:absolute;left:58%;top:30px;width:60px;height:60px;border-radius:50%;background:#fff;color:#16110F;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center">나</div>
+      <div style="position:absolute;left:72%;top:30px;width:60px;height:60px;border-radius:50%;background:rgba(245,83,45,.85);border:3px solid #FFC2A8;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px #F5532D">S</div>
+      <div style="position:absolute;left:84%;top:30px;width:60px;height:60px;border-radius:50%;background:rgba(47,116,192,.85);border:3px solid #9FD0FF;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px #4A9BEF">민</div>
+    </div>
+    <div class="big" style="font-size:46px">어제의 나 <span style="color:#FF8A66">6m</span> 앞</div>
+    <div class="lab" style="margin-top:6px">민지 14m 앞 · 목표 5km 중 47%</div></div>`;
+}
+document.title='ready';
+</script></body></html>
